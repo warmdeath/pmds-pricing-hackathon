@@ -51,8 +51,9 @@ vs lower taxes.
 A useful habit: whenever someone proposes "more X", ask **"instead of what?"**.
 
 > **Example.** A shop has €10,000 of cash. Spending €6,000 on new stock leaves
-> €4,000 for advertising, rent or a safety buffer. The €6,000 of stock is not
-> "free" because the shop already had the cash.
+> €4,000 for advertising, rent or a safety buffer. Even though the shop already
+> had the cash, the stock isn't free: that €6,000 can no longer be used for
+> anything else.
 
 Trade-offs exist even when something is "free": a free concert costs the
 evening you could have spent elsewhere.
