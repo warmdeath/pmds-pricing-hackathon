@@ -22,6 +22,22 @@ advice.
 
 ---
 
+## 0. Before you start: Margin Notes
+
+The hackathon has a prerequisite in a separate project: **Margin Notes**
+(repo `warmdeath/margin-notes`), a course in statistics, economic reasoning,
+accounting and finance. `practice`, `submit`, `dashboards` and `clock start`
+stay **locked until you pass its Fundamentals final** (≥ 18/30). `leaderboard`,
+`clock` (status) and `selftest` always work.
+
+The arena unlocks when any of these shows the final passed:
+
+1. the file in `$MARGIN_NOTES_PROGRESS`, if you set it;
+2. `../margin-notes/.progress.json`, if you cloned both repos side by side
+   (recommended);
+3. the newest `margin-notes-progress*.json` in your Downloads folder, saved
+   from the published course page with *Save progress file*.
+
 ## 1. Setup (Windows + WSL)
 
 The arena uses `bash` and the Unix decision timer, so on Windows run it inside
@@ -52,7 +68,11 @@ WSL (the repository README lists WSL as a supported alternative).
    cd pmds-pricing-hackathon
    git checkout arena
    uv sync --locked --python 3.12
+   cd ~
+   git clone https://github.com/YOUR-USERNAME/margin-notes.git
    ```
+
+   (Margin Notes, the prerequisite course, cloned next to this repo.)
 
 4. Check that everything works (about 40 s):
 
