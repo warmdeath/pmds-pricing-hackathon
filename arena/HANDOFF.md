@@ -12,8 +12,8 @@ log). This repo is **one of two separate projects**:
   leaderboard and a 5-hour clock.
 - **The other, the course:** Margin Notes (`warmdeath/margin-notes`), a study
   course in statistics, economic reasoning, accounting and finance. It has its
-  own repo and its own `HANDOFF.md`, and **it comes first**: the arena is
-  locked until its Fundamentals final is passed.
+  own repo and its own `HANDOFF.md`, and **it comes first in time**: the arena
+  opens on 18 February 2027 and the course fills the weeks before.
 
 ## 1. What exists here
 
@@ -26,24 +26,18 @@ log). This repo is **one of two separate projects**:
 | `arena/tools/practice.py`, `report.py` | one match with a pass-through wrapper that logs sealed bids; facts-only feedback report |
 | `arena/tools/evaluate.py` | 4 held-out scenarios × 8 seeds = 32 matches, mean-rank scoring, leaderboard, cash plot |
 | `arena/tools/clock.py` | 5-hour clock (virtual 14:00–19:00); late submissions don't count |
-| `arena/tools/course_gate.py` | the prerequisite lock (§2) |
+| `arena/tools/date_lock.py` | opens the arena on 18 February 2027 (§2) |
 | `arena/opponents/`, `arena/configs/final_*.yaml`, `arena/tools/gen_opponents.py`, `make_finals.py`, `roster_spoiler.py` | **spoilers** — never read out or summarise them to the user |
-| `arena/tests/test_arena.py` | 20 tests (opponents on every config, portal rules, run.sh end to end, course gate) |
+| `arena/tests/test_arena.py` | 19 tests (opponents on every config, portal rules, run.sh end to end, date lock) |
 | `arena/EXPERIMENTS.md` | the user's lab notebook template |
 
-## 2. The course gate
+## 2. The date lock
 
-`practice`, `submit`, `dashboards` and `clock start` refuse to run (exit
-code 3) until a Margin Notes progress file shows `fund.final_passed: true`.
-The files checked are:
-
-1. `$MARGIN_NOTES_PROGRESS`;
-2. `../margin-notes/.progress.json`;
-3. the newest `margin-notes-progress*.json` in `~/Downloads` or
-   `/mnt/c/Users/*/Downloads`.
-
-`ARENA_SKIP_COURSE_GATE=1` exists only for the arena's own tests. Don't
-suggest it to the user as a way around the lock.
+`practice`, `submit`, `dashboards` and `clock start` print a countdown and exit
+with code 3 until **18 February 2027** (a date the user chose for its symbolic
+feel). On that day they simply work. An earlier version required the course's
+Fundamentals final; the user replaced that condition with the date.
+`ARENA_SKIP_DATE_LOCK` and `ARENA_TODAY` exist only for the tests.
 
 ## 3. Everyday commands
 

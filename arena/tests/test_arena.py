@@ -223,7 +223,7 @@ class RunShEndToEnd(unittest.TestCase):
     def setUpClass(cls):
         cls.state = Path(tempfile.mkdtemp(prefix="arena_state_"))
         cls.env = dict(os.environ, ARENA_STATE_DIR=str(cls.state), ARENA_SEEDS="1",
-                       ARENA_TURNS="6", ARENA_SKIP_COURSE_GATE="1")
+                       ARENA_TURNS="6", ARENA_SKIP_DATE_LOCK="1")
 
     @classmethod
     def tearDownClass(cls):
@@ -288,47 +288,34 @@ class RunShEndToEnd(unittest.TestCase):
         self.assertIn("mean-curve dashboards", out)
 
 
-class CourseGate(unittest.TestCase):
-    """The arena stays locked until the Margin Notes Fundamentals final is passed."""
+class DateLock(unittest.TestCase):
+    """The arena opens by itself on 18 February 2027."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="arena_gate_"))
-        self.progress = self.tmp / "progress.json"
-        self.env = {k: v for k, v in os.environ.items() if k != "ARENA_SKIP_COURSE_GATE"}
-        self.env.update(HOME=str(self.tmp), ARENA_STATE_DIR=str(self.tmp / "state"),
-                        MARGIN_NOTES_PROGRESS=str(self.progress))
+        self.tmp = Path(tempfile.mkdtemp(prefix="arena_lock_"))
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def run_sh(self, *args):
-        return subprocess.run([str(RUN_SH), *args], cwd=ROOT, env=self.env, capture_output=True,
+    def run_sh(self, day, *args):
+        env = {k: v for k, v in os.environ.items() if k != "ARENA_SKIP_DATE_LOCK"}
+        env.update(ARENA_TODAY=day, ARENA_STATE_DIR=str(self.tmp))
+        return subprocess.run([str(RUN_SH), *args], cwd=ROOT, env=env, capture_output=True,
                               text=True, timeout=120)
 
-    def write(self, passed):
-        self.progress.write_text(json.dumps({"fund": {"passed": {"F1.1": "x"}, "final_passed": passed}}))
-
-    def test_locked_until_final_passed(self):
-        self.write(False)
+    def test_locked_the_day_before(self):
         for args in (("practice",), ("submit",), ("clock", "start"), ("dashboards",)):
-            result = self.run_sh(*args)
+            result = self.run_sh("2027-02-17", *args)
             self.assertEqual(result.returncode, 3, args)
-            self.assertIn("unlocks after the Margin Notes Fundamentals final", result.stdout)
-        self.assertEqual(self.run_sh("clock").returncode, 0)          # status is always allowed
-        self.assertEqual(self.run_sh("leaderboard").returncode, 0)
+            self.assertIn("18 February 2027: 1 day to go", result.stdout)
+        self.assertEqual(self.run_sh("2027-02-17", "clock").returncode, 0)
+        self.assertEqual(self.run_sh("2027-02-17", "leaderboard").returncode, 0)
 
-    def test_unlocked_by_passed_final(self):
-        self.write(True)
-        result = self.run_sh("clock", "start")
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("time left", result.stdout)
-
-    def test_unlocked_by_downloaded_page_export(self):
-        self.env.pop("MARGIN_NOTES_PROGRESS")
-        (self.tmp / "Downloads").mkdir()
-        (self.tmp / "Downloads" / "margin-notes-progress (2).json").write_text(
-            json.dumps({"fund": {"passed": {}, "final_passed": True}}))
-        self.assertEqual(self.run_sh("clock", "start").returncode, 0)
+    def test_open_on_the_day_and_after(self):
+        for day in ("2027-02-18", "2027-03-01"):
+            result = self.run_sh(day, "clock", "start")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.run_sh(day, "clock", "reset")
 
 
 if __name__ == "__main__":

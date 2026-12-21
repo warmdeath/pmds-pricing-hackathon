@@ -44,8 +44,8 @@ def main() -> int:
     sub.add_parser("selftest", help="run the arena's own test suite")
 
     args = parser.parse_args()
-    import course_gate
-    if not course_gate.check(args.command, getattr(args, "action", None)):
+    import date_lock
+    if not date_lock.check(args.command, getattr(args, "action", None)):
         return 3
     if args.command == "selftest":
         return subprocess.run([sys.executable, "-m", "unittest", "discover", "-s",
