@@ -29,7 +29,8 @@ EXPORT_NAME = "margin-notes-progress.json"
 
 def blank() -> dict:
     return {"read": {}, "stats": {}, "cards": {}, "exams": [],
-            "fund": {"passed": {}, "finals": [], "final_passed": False}, "updated": 0}
+            "fund": {"passed": {}, "finals": [], "final_passed": False},
+            "adv": {"passed": {}, "finals": [], "final_passed": False}, "updated": 0}
 
 
 def normalise(s: dict | None) -> dict:
@@ -41,9 +42,10 @@ def normalise(s: dict | None) -> dict:
                     for k, v in (s.get("stats") or {}).items() if isinstance(v, dict)}
     out["cards"] = {k: dict(v) for k, v in (s.get("cards") or {}).items() if isinstance(v, dict)}
     out["exams"] = list(s.get("exams") or [])
-    f = s.get("fund") or {}
-    out["fund"] = {"passed": dict(f.get("passed") or {}), "finals": list(f.get("finals") or []),
-                   "final_passed": bool(f.get("final_passed"))}
+    for part in ("fund", "adv"):
+        f = s.get(part) or {}
+        out[part] = {"passed": dict(f.get("passed") or {}), "finals": list(f.get("finals") or []),
+                     "final_passed": bool(f.get("final_passed"))}
     out["updated"] = int(s.get("updated") or 0)
     return out
 
@@ -78,6 +80,12 @@ def _union_dates(a: dict, b: dict) -> dict:
     return dict(sorted(out.items()))
 
 
+def _merge_part(a: dict, b: dict) -> dict:
+    return {"passed": _union_dates(a["passed"], b["passed"]),
+            "finals": _union_attempts(a["finals"], b["finals"]),
+            "final_passed": a["final_passed"] or b["final_passed"]}
+
+
 def merge(a: dict | None, b: dict | None) -> dict:
     a, b = normalise(a), normalise(b)
     cards = dict(a["cards"])
@@ -94,9 +102,8 @@ def merge(a: dict | None, b: dict | None) -> dict:
         "stats": dict(sorted(stats.items())),
         "cards": dict(sorted(cards.items())),
         "exams": _union_attempts(a["exams"], b["exams"]),
-        "fund": {"passed": _union_dates(a["fund"]["passed"], b["fund"]["passed"]),
-                 "finals": _union_attempts(a["fund"]["finals"], b["fund"]["finals"]),
-                 "final_passed": a["fund"]["final_passed"] or b["fund"]["final_passed"]},
+        "fund": _merge_part(a["fund"], b["fund"]),
+        "adv": _merge_part(a["adv"], b["adv"]),
         "updated": max(a["updated"], b["updated"]),
     }
 

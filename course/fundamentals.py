@@ -11,6 +11,7 @@ Lesson files live in course/fundamentals/uNN_*.md. Format:
     x 25 | why this wrong value is tempting
     ! worked solution
     @mcq Question text
+    c 100*(1-0.9**3)     optional: Python formula the selftest evaluates against the answer
     + correct option
     - wrong option | why it is tempting
     - wrong option
@@ -40,6 +41,8 @@ PASS_SHARE = 0.75
 FINAL_QUESTIONS = 30
 FINAL_MINUTES = 90
 FINAL_PASS = 18
+CHALLENGE_QUESTIONS = 10
+CHALLENGE_PASS = 8
 DEPENDENT = re.compile(r"^(Same\b|Using the\b)|previous question|\b(table|entries|schedule|data) above\b|"
                        r"\b(the|this) (lesson|example|case)\b|^In the (lesson|example)", re.I)
 
@@ -59,6 +62,7 @@ class FExercise:
     traps: dict = field(default_factory=dict)
     id: str = ""
     lesson: str = ""
+    check: str = ""
 
 
 @dataclass
@@ -68,6 +72,7 @@ class FLesson:
     unit: str
     body: str
     exercises: list[FExercise]
+    meta: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -104,17 +109,20 @@ def parse_unit(path: Path) -> FUnit:
 
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.rstrip()
-        if line.startswith("# F") and not line.startswith("## "):
+        if re.match(r"# [FA]\d", line):
             head, _, track = line[2:].partition("|")
             uid, _, title = head.strip().partition("·")
             unit = FUnit(uid.strip(), title.strip(), track.strip(), [])
             continue
-        if line.startswith("## F"):
+        if re.match(r"## [FA]\d", line):
             close_lesson()
             lid, _, title = line[3:].strip().partition(" ")
             lesson = FLesson(lid, title.strip(), unit.id, "", [])
             continue
         if lesson is None:
+            continue
+        if line.startswith("@meta "):
+            lesson.meta.update(kv.split("=", 1) for kv in line[6:].split())
             continue
         if line.startswith("@num ") or line.startswith("@mcq "):
             ex = FExercise(kind=line[1:4], question=line[5:].strip(), lesson=lesson.id,
@@ -129,6 +137,8 @@ def parse_unit(path: Path) -> FUnit:
         tag, rest = line[:2], line[2:].strip()
         if tag == "= ":
             _parse_answer(rest, ex)
+        elif tag == "c ":
+            ex.check = rest
         elif tag == "? ":
             ex.hint = rest
         elif tag == "! ":
@@ -243,6 +253,8 @@ def cmd_overview(ui: UI, state: dict) -> None:
     nxt = next_lesson(state)
     if nxt:
         ui.console.print(f"next: [bold]{nxt.id} {nxt.title}[/]  →  `f next`")
+        ui.console.print(f"know {nxt.unit} already? `f challenge` tests you out of the whole unit "
+                         f"({CHALLENGE_PASS} of {CHALLENGE_QUESTIONS})")
     elif not fs.get("final_passed"):
         ui.console.print("all lessons passed → `f final` to take the Fundamentals final exam")
     best = max((e["grade"] for e in fs["finals"]), default=None)
@@ -342,24 +354,65 @@ def cmd_practice(ui: UI, state: dict, selector: str | None) -> None:
         ui.console.print(f"\nsession: {right}/{done} correct")
 
 
-def final_items(rng: random.Random, n: int = FINAL_QUESTIONS):
+def unit_pool(uid: str) -> list:
+    """Every question of a unit: its mastery questions and its practice generators."""
     from fgenerators import FGENERATORS
-    by_unit: dict[str, list] = {}
-    for x in lessons():
-        for fx in x.exercises:
-            by_unit.setdefault(x.unit, []).append(("static", fx))
-    for g in FGENERATORS:
-        by_unit.setdefault(g.lesson.split(".")[0], []).append(("gen", g))
+    pool = [("static", fx) for x in lessons() if x.unit == uid for fx in x.exercises]
+    return pool + [("gen", g) for g in FGENERATORS if g.lesson.split(".")[0] == uid]
+
+
+def final_items(rng: random.Random, n: int = FINAL_QUESTIONS):
+    by_unit = {u.id: unit_pool(u.id) for u in units()}
     unit_ids = list(by_unit)
     rng.shuffle(unit_ids)
-    items = []
-    i = 0
-    while len(items) < n:
-        pool = by_unit[unit_ids[i % len(unit_ids)]]
-        items.append(rng.choice(pool))
-        i += 1
+    items = [rng.choice(by_unit[unit_ids[i % len(unit_ids)]]) for i in range(n)]
     rng.shuffle(items)
     return items
+
+
+def ask_item(ui: UI, state: dict, rng: random.Random, kind: str, item, label: str) -> bool:
+    """Exam conditions: one attempt, no hints."""
+    if kind == "static" and item.kind == "mcq":
+        return ui.run_mcq(ui.shuffled(to_mcq(item), rng), state, label)
+    ex = item.make(rng) if kind == "gen" else to_exercise(item)
+    ex.hint = "(no hints here)"
+    return ui.run_exercise(ex, state, label, attempts=1)
+
+
+def challenge_unit(state: dict) -> FUnit | None:
+    """The unit you may test out of: the first one that isn't finished."""
+    nxt = next_lesson(state)
+    return next(u for u in units() if u.id == nxt.unit) if nxt else None
+
+
+def cmd_challenge(ui: UI, state: dict, seed: int | None = None) -> bool:
+    """Test out of the current unit: 8 of 10 under exam conditions passes all its lessons."""
+    unit = challenge_unit(state)
+    if unit is None:
+        ui.console.print("every unit is done → `f final`")
+        return False
+    rng = random.Random(seed)
+    items = rng.sample(unit_pool(unit.id), CHALLENGE_QUESTIONS)
+    ui.console.print(ui.Panel(
+        f"TEST OUT OF {unit.id} · {unit.title}\n{CHALLENGE_QUESTIONS} questions, one attempt each, no hints. "
+        f"{CHALLENGE_PASS} right passes the whole unit. Miss it and nothing is lost: what you got wrong "
+        "goes to review.", border_style="red"))
+    ui.pause("Enter = start")
+    right = 0
+    try:
+        for k, (kind, item) in enumerate(items, 1):
+            right += ask_item(ui, state, rng, kind, item, f"({k}/{len(items)}) ")
+    except ui.Quit:
+        ui.console.print("stopped — not counted")
+        return False
+    ok = right >= CHALLENGE_PASS
+    if ok:
+        for x in unit.lessons:
+            fstate(state)["passed"].setdefault(x.id, date.today().isoformat())
+        ui.save(state)
+    ui.console.print(f"{right}/{len(items)} → " + (f"[green]{unit.id} passed.[/]" if ok else
+                     f"[yellow]need {CHALLENGE_PASS}.[/] Take the lessons with `f next`, or try again."))
+    return ok
 
 
 def cmd_final(ui: UI, state: dict, minutes: float = FINAL_MINUTES, n: int = FINAL_QUESTIONS,
@@ -386,16 +439,7 @@ def cmd_final(ui: UI, state: dict, minutes: float = FINAL_MINUTES, n: int = FINA
                 break
             ui.console.print(f"[dim]time left {int(left // 60)}:{int(left % 60):02d}[/]")
             label = f"({k}/{len(items)}) "
-            if kind == "gen":
-                ex = item.make(rng)
-                ex.hint = "(no hints in the final)"
-                ok = ui.run_exercise(ex, state, label, attempts=1)
-            elif item.kind == "mcq":
-                ok = ui.run_mcq(ui.shuffled(to_mcq(item), rng), state, label)
-            else:
-                ex = to_exercise(item)
-                ex.hint = "(no hints in the final)"
-                ok = ui.run_exercise(ex, state, label, attempts=1)
+            ok = ask_item(ui, state, rng, kind, item, label)
             if time.time() > deadline:
                 ui.console.print("[red]answered after the deadline — not counted[/]")
                 break
@@ -417,12 +461,22 @@ def cmd_final(ui: UI, state: dict, minutes: float = FINAL_MINUTES, n: int = FINA
         title="Fundamentals final", border_style="red"))
 
 
-def selftest_problems() -> tuple[list[str], dict]:
+def eval_check(expr: str) -> float:
+    names = {k: getattr(math, k) for k in ("sqrt", "exp", "log", "pi", "comb", "erf", "e")}
+    names["Phi"] = lambda z: 0.5 * (1 + math.erf(z / math.sqrt(2)))
+    names["phi"] = lambda z: math.exp(-z * z / 2) / math.sqrt(2 * math.pi)
+    names.update(sum=sum, range=range, max=max, min=min, abs=abs, ceil=math.ceil, floor=math.floor)
+    return float(eval(expr, {"__builtins__": {}, **names}))  # our own lesson files only
+
+
+def selftest_problems(unit_list=None, min_words: int = 55, min_ex: int = 3,
+                      need_check: bool = False) -> tuple[list[str], dict]:
+    unit_list = units() if unit_list is None else unit_list
     problems: list[str] = []
     ids: set[str] = set()
     words = 0
     n_ex = 0
-    for unit in units():
+    for unit in unit_list:
         if not unit.lessons:
             problems.append(f"unit {unit.id} has no lessons")
         for x in unit.lessons:
@@ -433,10 +487,10 @@ def selftest_problems() -> tuple[list[str], dict]:
                 problems.append(f"lesson {x.id} filed under {unit.id}")
             w = len(x.body.split())
             words += w
-            if w < 55:
+            if w < min_words:
                 problems.append(f"{x.id} body is short ({w} words)")
-            if len(x.exercises) < 3:
-                problems.append(f"{x.id} has {len(x.exercises)} exercises (< 3)")
+            if len(x.exercises) < min_ex:
+                problems.append(f"{x.id} has {len(x.exercises)} exercises (< {min_ex})")
             for fx in x.exercises:
                 n_ex += 1
                 # Questions are shuffled and reused alone (review, final): each must stand alone.
@@ -447,6 +501,16 @@ def selftest_problems() -> tuple[list[str], dict]:
                         problems.append(f"{fx.id} has no numeric answer")
                     elif any(to_exercise(fx).matches(v) for v in fx.traps):
                         problems.append(f"{fx.id} has a trap equal to the answer")
+                    if fx.check:
+                        try:
+                            value = eval_check(fx.check)
+                        except Exception as error:
+                            problems.append(f"{fx.id} check formula fails: {error}")
+                        else:
+                            if not to_exercise(fx).matches(value):
+                                problems.append(f"{fx.id} answer {fx.answer} but its formula gives {value:.6g}")
+                    elif need_check:
+                        problems.append(f"{fx.id} has no check formula")
                 else:
                     if len(fx.options) < 2 or fx.correct >= len(fx.options):
                         problems.append(f"{fx.id} has bad options")
@@ -454,5 +518,5 @@ def selftest_problems() -> tuple[list[str], dict]:
                         problems.append(f"{fx.id} has an empty option")
                 if not fx.solution:
                     problems.append(f"{fx.id} has no solution/explanation")
-    stats = {"units": len(units()), "lessons": len(ids), "words": words, "exercises": n_ex}
+    stats = {"units": len(unit_list), "lessons": len(ids), "words": words, "exercises": n_ex}
     return problems, stats
