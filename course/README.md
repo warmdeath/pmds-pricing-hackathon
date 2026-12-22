@@ -220,7 +220,7 @@ course/run.sh
 | `course/run.sh glossary [term]` | About 200 terms with definitions, formulas, examples and where they appear in the simulator |
 | `course/run.sh map` | Mechanics map: concept → mechanic → file or README section |
 | `course/run.sh progress` | Lessons read, accuracy, weakest lessons, exam history |
-| `course/run.sh selftest` | Content integrity checks (both sections) |
+| `course/run.sh selftest` | Content integrity checks (all sections) |
 
 Type `q` to go back or quit from anywhere. Numeric answers accept `12.5`,
 `-0.8`, `25%` and `3/4`. Your progress is saved in `course/.progress.json`,

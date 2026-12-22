@@ -3,6 +3,23 @@
 Read this first, then `course/README.md` (the user-facing guide). This file
 says what exists, how it fits together, the rules to keep, and what is open.
 
+## 0. Where things stand (22 December 2026)
+
+- All four sections are built, tested and on the page. Nothing is half-finished.
+- The page is Version 6 and matches the `arena` branch.
+- The course still lives in `course/` of `warmdeath/pmds-pricing-hackathon`,
+  branch `arena` (not `main`). It is a **separate project** from the hackathon
+  and should move to its own repo (section 8), which doesn't exist yet.
+- The learner hasn't reported passing any lesson yet. Their next step is
+  Fundamentals, **Test out of F1**.
+
+Waiting for the user:
+
+1. Create the empty private repo `margin-notes`, then section 8.
+2. A real syllabus or past papers, when they have them, so the mock papers can
+   match the real exams.
+3. Whether device sync and a save → `sync` → load cycle work on their devices.
+
 ## 1. What this is
 
 A study course in economics, statistics and finance at the level of a first
@@ -190,8 +207,27 @@ Merge rules live in `progress.merge()` and `mergeStates()` in `app.html`.
   tasks in the repo (navigate, run the arena, read an error, git commit/push),
   each with a checker, to build the terminal skills the hackathon needs.
 - **General-course questions** were written before the stand-alone rule; the
-  `DEPENDENT` check only runs on Fundamentals. Worth extending to
+  `DEPENDENT` check only runs on Fundamentals and Advanced. Worth extending to
   `questions.py`.
 - **Content quality:** report-driven fixes so far were F1.4 (dependent
   question) and the F1.2 wording. Expect more small ones; fix them in the
   source files, run selftest and the tests, rebuild, republish, commit.
+
+## 8. Moving the course to its own repo
+
+Do this only once the user has created `margin-notes` (empty, private).
+
+1. Attach the repo to the session with push access.
+2. From branch `arena`: `git subtree split --prefix=course -b margin-notes-split`,
+   and push that to the new repo's `main`. This keeps the history.
+3. The course uses the hackathon repo's `pyproject.toml` and `uv.lock` today. Add
+   its own: `rich>=13.0`, Python 3.12, `[tool.uv] package = false`, and a lock file.
+4. Fix paths that assume a `course/` folder: `run.sh`, the README, this file,
+   text shown to the user (search for `course/`), and `.gitignore` entries
+   (`.progress.json`, `web/dist/`, `__pycache__`).
+5. The mechanics map points at simulator files in the hackathon repo. Say so in
+   its text, since those files won't be next to it any more.
+6. In a fresh clone, run the selftest, all tests, the page build and the local
+   page. The user's `.progress.json` is on their computer: tell them to copy it.
+7. Only then, and after the user agrees, remove `course/` from the hackathon repo
+   and update `arena/HANDOFF.md` and `arena/README.md`.

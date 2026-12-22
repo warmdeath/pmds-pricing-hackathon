@@ -10,10 +10,12 @@ log). This repo is **one of two separate projects**:
   **their own agent** and practises in `arena/`, a re-creation of the event:
   39 rival teams, held-out scenarios, the upload portal's validation, a
   leaderboard and a 5-hour clock.
-- **The other, the course:** Margin Notes (`warmdeath/margin-notes`), a study
-  course in statistics, economic reasoning, accounting and finance. It has its
-  own repo and its own `HANDOFF.md`, and **it comes first in time**: the arena
-  opens on 18 February 2027 and the course fills the weeks before.
+- **The other, the course:** Margin Notes, a study course in economics,
+  statistics, accounting and finance. It has its own `course/HANDOFF.md` and
+  **comes first in time**: the arena opens on 18 February 2027 and the course
+  fills the weeks before. For now it sits in `course/` on this branch; the plan
+  is to move it to its own repo, `margin-notes`, which doesn't exist yet
+  (`course/HANDOFF.md`, section 8).
 
 ## 1. What exists here
 
