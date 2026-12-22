@@ -15,7 +15,7 @@ ends over **one set of content files**:
     https://claude.ai/artifact/Fy1XmEDNyKsrTZhTrzEcKG
   - local: `course/run.sh web`, then http://localhost:8765.
 
-Three sections:
+Four sections:
 
 - **Fundamentals** (done first): 18 units, 200 micro-lessons, 617 mastery
   questions, 83 practice generators. It covers probability and statistics,
@@ -30,9 +30,17 @@ Three sections:
   38 lessons, 196 questions, 39 generators, 34 charts. All modules open at once;
   lessons open in order inside a module. Exam: 20 questions, 90 minutes, /30.
 
+- **University** (opens with the same final): 6 original mock papers with 4 number
+  versions each (`papers.py`, answers always computed), 6 beginner Python projects
+  (`projects/pN.md`, reference in `projects/solutions/`), 27 OpenStax chapters
+  (`uni.BOOKS`). The user chose microeconomics, statistics, accounting and finance,
+  has no real past papers yet, and is a Python beginner. If they upload real
+  papers or a syllabus, match format, topics and difficulty to those.
+
 **Target date: 18 February 2027**, when the arena opens by itself
 (`arena/tools/date_lock.py`; the arena no longer depends on this course). The
-user studies about 5 hours a week; `plan.py` holds the eight-week plan.
+user studies about 5 hours a week; `plan.py` holds the eight-week plan and
+the twelve University weeks after it (to 10 May, about 4 hours a week).
 
 ### Rules both front ends enforce (keep them identical)
 
@@ -60,6 +68,8 @@ user studies about 5 hours a week; `plan.py` holds the eight-week plan.
 | `course/advanced/aN_*.md` | Advanced lessons, same format plus `@meta needs=… widget=…`, `c <python formula>` (required for each `@num`, checked by the selftest) and LaTeX in bodies only |
 | `course/advanced.py`, `agenerators.py`, `plan.py` | Advanced commands and LaTeX-to-text for the terminal; its generators; the plan |
 | `course/web/advanced-charts.js`, `web/vendor/` | Advanced charts (`ADV_WIDGETS`, same format as `WIDGETS`); vendored KaTeX 0.16.11 (MathML output, no fonts or CSS) |
+| `course/uni.py`, `papers.py`, `projects/` | University. Project format is in the `uni.py` docstring. `run_user.py` runs the learner's file in its own process with pandas and statsmodels through `uv run --with` |
+| `course/my_projects/` | The user's own project code. Never edit or overwrite it |
 | `course/fgenerators.py` | Fundamentals practice generators (35 re-tagged from `generators.py` + new ones) |
 | `course/content/m1..m4/*.md`, `syllabus.py` | general-course lessons |
 | `course/questions.py`, `generators.py`, `glossary.py`, `simmap.py` | general-course questions, generators (`Exercise.matches` = answer tolerance rules), glossary, mechanics map |
@@ -68,7 +78,7 @@ user studies about 5 hours a week; `plan.py` holds the eight-week plan.
 | `course/web/app.html` | the whole browser app (vanilla JS, ~1,150 lines): router, question runner, 21 SVG chart widgets, built-in Markdown renderer, storage modes |
 | `course/web/build.py` | exports everything to `course/web/dist/data.json` (git-ignored) and samples generators into a 4,800-item practice bank; `WIDGETS` maps lesson id → charts |
 | `course/web/serve.py` | local server: static `dist/` + `GET/PUT /api/progress` on `course/.progress.json` |
-| `course/tests/test_course.py`, `test_sync.py` | 20 tests (content, unlocking, final gate, CLI gate, merge rules, JS/Python merge parity via node, server, `sync`) |
+| `course/tests/test_course.py`, `test_sync.py` | 26 tests (content, unlocking, final gate, CLI gate, merge rules, JS/Python merge parity via node, server, `sync`) |
 
 ## 3. Everyday commands
 
@@ -122,6 +132,7 @@ Merge rules live in `progress.merge()` and `mergeStates()` in `app.html`.
 **They must stay identical, and `test_sync.py` checks parity.** The rules:
 
 - `fund` and `adv` have the same shape and the same rules;
+- `uni`: `done` is a union of dates, `papers` a union of attempts (paper and version are part of the key);
 - read and passed lessons: union (earliest date);
 - `final_passed`: OR;
 - finals and exams: union of attempts, keyed with canonical number text
@@ -169,6 +180,10 @@ Merge rules live in `progress.merge()` and `mergeStates()` in `app.html`.
   `BANK_PER_GENERATOR` in `build.py`, or generators could be ported to JS.
 - **Formulas:** Advanced lessons are typeset (LaTeX to MathML); Fundamentals and
   the general course still use plain text in code blocks.
+- **Project data comes from the internet** (a fixed version of the public Rdatasets
+  collection on GitHub). `COURSE_ONLINE=1` makes the tests run all six solutions on it.
+- **openstax.org can't be opened from the cloud session.** Chapter titles come from
+  OpenStax's own GitHub sources; the links to the books were never clicked.
 - **The Advanced section hasn't been used by a learner yet.** Numeric answers are
   machine-checked, explanations and multiple-choice answers aren't.
 - **Terminal missions (offered, not built):** a short track of real terminal

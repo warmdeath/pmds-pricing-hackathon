@@ -8,6 +8,7 @@ syncing in either direction, any number of times, never loses progress:
 - final passed: true if true anywhere;
 - finals and exams: union of attempts;
 - review cards: per card, the most recently answered version wins (field "t");
+- University: done items like passed lessons, paper attempts like exams;
 - answer statistics: per lesson, the larger count of right and of wrong.
 
 The browser's mergeStates() in course/web/app.html implements the same rules;
@@ -30,7 +31,8 @@ EXPORT_NAME = "margin-notes-progress.json"
 def blank() -> dict:
     return {"read": {}, "stats": {}, "cards": {}, "exams": [],
             "fund": {"passed": {}, "finals": [], "final_passed": False},
-            "adv": {"passed": {}, "finals": [], "final_passed": False}, "updated": 0}
+            "adv": {"passed": {}, "finals": [], "final_passed": False},
+            "uni": {"done": {}, "papers": []}, "updated": 0}
 
 
 def normalise(s: dict | None) -> dict:
@@ -46,6 +48,8 @@ def normalise(s: dict | None) -> dict:
         f = s.get(part) or {}
         out[part] = {"passed": dict(f.get("passed") or {}), "finals": list(f.get("finals") or []),
                      "final_passed": bool(f.get("final_passed"))}
+    u = s.get("uni") or {}
+    out["uni"] = {"done": dict(u.get("done") or {}), "papers": list(u.get("papers") or [])}
     out["updated"] = int(s.get("updated") or 0)
     return out
 
@@ -59,7 +63,8 @@ def _num(v) -> str:
 
 
 def _attempt_key(e: dict) -> str:
-    return f"{e.get('date')}|{_num(e.get('right'))}|{_num(e.get('total'))}|{_num(e.get('grade'))}"
+    key = f"{e.get('date')}|{_num(e.get('right'))}|{_num(e.get('total'))}|{_num(e.get('grade'))}"
+    return key + (f"|{e['paper']}|{_num(e.get('v'))}" if e.get("paper") else "")
 
 
 def _union_attempts(a: list, b: list) -> list:
@@ -104,6 +109,8 @@ def merge(a: dict | None, b: dict | None) -> dict:
         "exams": _union_attempts(a["exams"], b["exams"]),
         "fund": _merge_part(a["fund"], b["fund"]),
         "adv": _merge_part(a["adv"], b["adv"]),
+        "uni": {"done": _union_dates(a["uni"]["done"], b["uni"]["done"]),
+                "papers": _union_attempts(a["uni"]["papers"], b["uni"]["papers"])},
         "updated": max(a["updated"], b["updated"]),
     }
 

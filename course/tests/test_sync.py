@@ -25,6 +25,7 @@ LAPTOP = {
               "gen:percent-of": {"box": 1, "due": "2026-03-01", "lesson": "F2.1", "t": 300}},
     "exams": [],
     "fund": {"passed": {"F1.1": "2026-03-01", "F1.2": "2026-03-01"}, "finals": [], "final_passed": False},
+    "uni": {"done": {"P1": "2026-03-02"}, "papers": [{"date": "2026-03-04", "paper": "ST-1", "v": 0, "right": 20.5, "total": 30, "grade": 20.5}]},
     "updated": 1000,
 }
 PHONE = {
@@ -36,6 +37,9 @@ PHONE = {
     "fund": {"passed": {"F1.3": "2026-03-02"}, "finals": [{"date": "2026-03-02", "right": 20, "total": 30, "grade": 20.0}],
              "final_passed": True},
     "adv": {"passed": {"A0.1": "2026-03-03"}, "finals": [], "final_passed": False},
+    "uni": {"done": {"mi3": "2026-03-04", "P1": "2026-03-01"},
+            "papers": [{"date": "2026-03-04", "paper": "ST-1", "v": 0, "right": 20.5, "total": 30, "grade": 20.5},
+                       {"date": "2026-03-04", "paper": "MI-1", "v": 0, "right": 20.5, "total": 30, "grade": 20.5}]},
     "updated": 2000,
 }
 
@@ -52,6 +56,8 @@ class MergeRules(unittest.TestCase):
         self.assertEqual(len(m["fund"]["finals"]), 1)
         self.assertEqual(m["updated"], 2000)
         self.assertEqual(m["adv"]["passed"], {"A0.1": "2026-03-03"})       # Advanced progress syncs too
+        self.assertEqual(m["uni"]["done"], {"P1": "2026-03-01", "mi3": "2026-03-04"})
+        self.assertEqual(len(m["uni"]["papers"]), 2)                       # same grade, different paper
 
     def test_order_and_repetition_do_not_matter(self):
         ab, ba = progress.merge(LAPTOP, PHONE), progress.merge(PHONE, LAPTOP)

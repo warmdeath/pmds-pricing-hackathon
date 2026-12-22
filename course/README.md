@@ -1,6 +1,6 @@
 # Markets, Economics & Finance — crash course
 
-A course in three sections, for the terminal and the browser. **Fundamentals** (200 micro-lessons, done
+A course in four sections, for the terminal and the browser. **Fundamentals** (200 micro-lessons, done
 first) builds the statistics, economic reasoning and accounting/finance basics.
 The **general course** (4 modules, 30 lessons, about 20,000 words) then covers
 roughly the economics and finance content of a first university semester.
@@ -60,6 +60,30 @@ graded out of 30.
 | `course/run.sh a learn A1.3` / `a check A1.3` | Read a lesson / retake its check |
 | `course/run.sh a practice [A1 \| A1.3]` | Unlimited exercises (39 types) |
 | `course/run.sh a exam` | The advanced exam |
+
+## University: exams, real data, problem sets
+
+The parts of a real course that lessons can't replace. Opens with the
+Fundamentals final. The plan puts one paper and one project before 18 February
+and the rest in the twelve weeks after it, at about 4 hours a week.
+
+- **6 mock papers** (2 microeconomics, 2 statistics, 2 accounting and finance):
+  90 minutes, 30 points, pass at 18. Numbers are marked automatically; you mark
+  the written answers against a scheme. Each paper has 4 sets of numbers. They
+  were written for this course and are **not past papers of any university**.
+- **6 data projects in Python** for beginners, on real public data: journal
+  prices, a demand curve, class size, betas, an incinerator and house prices,
+  cigarette taxes. The checker runs your file and explains common errors.
+- **27 textbook sets** from four free OpenStax books, matched to the lessons.
+
+| Command | What it does |
+| --- | --- |
+| `course/run.sh u` | Overview |
+| `course/run.sh u paper ST-1` | Take a mock paper |
+| `course/run.sh u project P1` | Read a project and create your file in `course/my_projects/` |
+| `course/run.sh u project P1 check` | Run your file and check every value (needs internet) |
+| `course/run.sh u project P1 solution` | A finished version to compare with |
+| `course/run.sh u books` / `u done mi3` | Reading list / tick a set |
 
 ## Browser version (recommended): Margin Notes
 

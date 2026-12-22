@@ -182,11 +182,28 @@ textarea { width: 100%; min-height: 120px; padding: 10px; border: 1px solid var(
 .gl { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line) }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--card); padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 20 }
 @media (max-width: 640px) {
-  nav.main { margin-left: 0; width: 100% }
-  nav.main a { padding: 6px 8px; font-size: 13.5px }
+  .top-in { padding-block: 8px; gap: 4px 12px }
+  .brand small { display: none }
+  .sync { margin-left: auto }
+  nav.main { order: 3; margin-left: 0; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
+  nav.main::-webkit-scrollbar { display: none }
+  nav.main a { padding: 6px 10px; font-size: 14px; flex: none }
+  .clockbar .muted { display: none }
   .prose { font-size: 16.5px }
   .hero .stat { font-size: 36px }
 }
+.qpart { display: grid; gap: 8px; min-width: 0; font: 16px/1.5 var(--f-read) }
+.qpart .chip, .qpart .btn { font-family: var(--f-ui) }
+.qpart code { font: 0.86em var(--f-mono); background: var(--grid); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere }
+.numin { width: 100%; max-width: 280px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); font: 16px var(--f-mono) }
+.own { margin: 0; padding: 10px 14px; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere }
+.mark, .ticks label { display: flex; gap: 10px; align-items: baseline; cursor: pointer }
+.mark input, .ticks input { accent-color: var(--accent); flex: none; width: 17px; height: 17px; transform: translateY(3px) }
+.ticks { list-style: none; margin: 0; padding: 0 }
+.ticks li { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.clockbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--top-h, 56px)); z-index: 4; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding-block: 10px }
+.clockbar.bottom { top: auto; bottom: env(safe-area-inset-bottom, 0px); justify-content: space-between; align-items: center }
+.codebox { font: 13px/1.5 var(--f-mono); background: var(--grid); border-radius: 8px; padding: 12px; overflow: auto; max-height: 420px; margin: 10px 0 0 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
 </style>
 
@@ -194,7 +211,7 @@ textarea { width: 100%; min-height: 120px; padding: 10px; border: 1px solid var(
   <a class="brand" href="#home">Margin Notes <small>economics · stats · finance</small></a>
   <nav class="main" id="nav">
     <a href="#home">Home</a><a href="#fundamentals">Fundamentals</a><a href="#review">Review</a>
-    <a href="#practice">Practice</a><a href="#course">Course</a><a href="#advanced">Advanced</a><a href="#glossary">Glossary</a><a href="#progress">Progress</a>
+    <a href="#practice">Practice</a><a href="#course">Course</a><a href="#advanced">Advanced</a><a href="#uni">University</a><a href="#glossary">Glossary</a><a href="#progress">Progress</a>
   </nav>
   <span class="sync" id="sync">loading…</span>
 </div></header>
@@ -318,7 +335,7 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("focus", () => pullAndRefresh());
 
 /* Same rules as course/progress.py merge(): unions, newest card wins, max stats. */
-function blankLike() { return { read: {}, stats: {}, cards: {}, exams: [], fund: { passed: {}, finals: [], final_passed: false }, adv: { passed: {}, finals: [], final_passed: false }, updated: 0 }; }
+function blankLike() { return { read: {}, stats: {}, cards: {}, exams: [], fund: { passed: {}, finals: [], final_passed: false }, adv: { passed: {}, finals: [], final_passed: false }, uni: { done: {}, papers: [] }, updated: 0 }; }
 function normaliseState(s) {
   const o = blankLike(); if (!s || typeof s !== "object") return o;
   o.read = { ...(s.read || {}) };
@@ -326,11 +343,12 @@ function normaliseState(s) {
   for (const [k, v] of Object.entries(s.cards || {})) if (v && typeof v === "object") o.cards[k] = { ...v };
   o.exams = [...(s.exams || [])];
   for (const part of ["fund", "adv"]) { const f = s[part] || {}; o[part] = { passed: { ...(f.passed || {}) }, finals: [...(f.finals || [])], final_passed: !!f.final_passed }; }
+  const u = s.uni || {}; o.uni = { done: { ...(u.done || {}) }, papers: [...(u.papers || [])] };
   o.updated = Number(s.updated) || 0;
   return o;
 }
 const numKey = (v) => { const n = Number(v); return isFinite(n) && v !== null && v !== "" ? n.toFixed(6).replace(/0+$/, "").replace(/\.$/, "") : String(v); };
-const attemptKey = (e) => `${e.date}|${numKey(e.right)}|${numKey(e.total)}|${numKey(e.grade)}`;
+const attemptKey = (e) => `${e.date}|${numKey(e.right)}|${numKey(e.total)}|${numKey(e.grade)}` + (e.paper ? `|${e.paper}|${numKey(e.v)}` : "");
 function unionAttempts(a, b) {
   const seen = new Set(), out = [];
   for (const e of [...a, ...b]) { const k = attemptKey(e); if (!seen.has(k)) { seen.add(k); out.push(e); } }
@@ -353,6 +371,7 @@ function mergeStates(a, b) {
     read: unionDates(a.read, b.read), stats: sortObj(stats), cards: sortObj(cards),
     exams: unionAttempts(a.exams, b.exams),
     fund: mergePart(a.fund, b.fund), adv: mergePart(a.adv, b.adv),
+    uni: { done: unionDates(a.uni.done, b.uni.done), papers: unionAttempts(a.uni.papers, b.uni.papers) },
     updated: Math.max(a.updated, b.updated),
   };
 }
@@ -367,6 +386,8 @@ function indexData() {
   S.gLessonIx = {}; for (const m of S.D.general) for (const l of m.lessons) S.gLessonIx[l.id] = { ...l, module: m };
   S.mcqById = {}; for (const q of S.D.questions) S.mcqById[q.id] = q;
   S.fexById = {}; for (const l of [...Object.values(S.lessonIx), ...Object.values(S.advIx)]) for (const x of l.ex) S.fexById[x.id] = x;
+  const by = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
+  S.paperIx = by(S.D.uni.papers); S.projectIx = by(S.D.uni.projects); S.setIx = by(S.D.uni.books.flatMap((b) => b.sets.map((x) => ({ ...x, book: b }))));
   S.bankByTopic = {};
   for (const sec of ["fund", "general", "adv"]) for (const g of S.D.bank[sec]) { if (!S.bankByTopic[g.topic]) S.bankByTopic[g.topic] = { ...g, sec }; }
 }
@@ -934,8 +955,8 @@ async function mdMath(text) {
   el.innerHTML = el.innerHTML.replace(/<p>\u0001(\d+)\u0002<\/p>/g, (_, i) => bits[+i]).replace(/\u0001(\d+)\u0002/g, (_, i) => bits[+i]);
   return el;
 }
-function setNav(route) { document.querySelectorAll("#nav a").forEach((a) => { if (a.getAttribute("href") === "#" + route) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
-function view(...kids) { const app = $("#app"); app.replaceChildren(...kids); window.scrollTo(0, 0); }
+function setNav(route) { document.documentElement.style.setProperty("--top-h", $(".top-in").offsetHeight + "px"); document.querySelectorAll("#nav a").forEach((a) => { if (a.getAttribute("href") === "#" + route) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); const nav = $("#nav"), cur = $("#nav [aria-current]"); if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - nav.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2; }
+function view(...kids) { const app = $("#app"); app.replaceChildren(...kids.filter((k) => k != null && k !== false)); window.scrollTo(0, 0); }
 function dueCards() {
   const t = today();
   return Object.entries(S.st.cards).filter(([id, c]) => c.due <= t && c.box < 5 && resolveCard(id)).map(([id]) => id);
@@ -977,7 +998,10 @@ function viewHome() {
       generalUnlocked() ? h("a", { class: "btn primary", href: "#course", text: "Open" }) : h("span", { class: "chip", text: "🔒 after the Fundamentals final" })),
     h("section", { class: "panel row", style: "justify-content:space-between" },
       h("div", {}, h("h2", { text: "Advanced" }), h("span", { class: "muted", text: `Pricing · Strategy · Auctions · Causal inference · Risk and value · Growth — ${advDone()}/${S.advOrder.length} lessons passed.` })),
-      h("a", { class: "btn" + (generalUnlocked() ? " primary" : ""), href: "#advanced", text: generalUnlocked() ? "Open" : "Look inside" })));
+      h("a", { class: "btn" + (generalUnlocked() ? " primary" : ""), href: "#advanced", text: generalUnlocked() ? "Open" : "Look inside" })),
+    h("section", { class: "panel row", style: "justify-content:space-between" },
+      h("div", {}, h("h2", { text: "University" }), h("span", { class: "muted", text: "Mock exams on paper, Python projects on real data, and textbook problem sets." })),
+      h("a", { class: "btn" + (generalUnlocked() ? " primary" : ""), href: "#uni", text: generalUnlocked() ? "Open" : "Look inside" })));
 }
 function unitGrid() {
   return h("div", { class: "units" }, ...S.D.fund.map((u) => {
@@ -1047,15 +1071,16 @@ const parseDay = (s) => { const [y, m, d] = s.split("-").map(Number); return new
 const daysTo = (s) => Math.round((parseDay(s) - parseDay(today())) / 864e5);
 const shortDay = (s) => parseDay(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 function planPairs(it) {
+  if (S.paperIx[it] || S.projectIx[it] || S.setIx[it]) return [[uniName(it), uniLink(it), uniDone(it)]];
   if (it === "final") return [[ "Fundamentals final", "#final", fs().final_passed ]];
   if (it === "exam") return [[ "Advanced exam", "#aexam", S.st.adv.final_passed ]];
   if (it === "core") return S.D.plan.core.map((id) => [id, "#glesson-" + hid(id), !!S.st.read[id]]);
   if (it[0] === "F") return S.unitIx[it].lessons.map((l) => [l.id, "#lesson-" + hid(l.id), isPassed(l.id)]);
   return S.advOrder.filter((id) => id === it || id.split(".")[0] === it).map((id) => [id, "#alesson-" + hid(id), advPassed(id)]);
 }
-const planWeeks = () => { const t = today(), cur = S.D.plan.weeks.find((w) => w.end >= t); return S.D.plan.weeks.map((w) => { const pairs = w.items.flatMap(planPairs), done = pairs.filter((x) => x[2]).length; return { ...w, done, total: pairs.length, next: pairs.find((x) => !x[2]), now: w === cur, late: w.end < t && done < pairs.length }; }); };
+const planWeeks = (list = S.D.plan.weeks) => { const t = today(), cur = [...S.D.plan.weeks, ...S.D.plan.uni].find((w) => w.end >= t); return list.map((w) => { const pairs = w.items.flatMap(planPairs), done = pairs.filter((x) => x[2]).length; return { ...w, done, total: pairs.length, next: pairs.find((x) => !x[2]), now: w === cur, late: w.end < t && done < pairs.length }; }); };
 function planCard() {
-  const W = planWeeks(), left = daysTo(S.D.plan.goal), w = W.find((x) => x.done < x.total);
+  const left = daysTo(S.D.plan.goal), W = [...planWeeks(), ...(left > 0 ? [] : planWeeks(S.D.plan.uni))], w = W.find((x) => x.done < x.total);
   return h("section", { class: "panel row", style: "justify-content:space-between" },
     h("div", {}, h("h2", { text: left > 0 ? `${left} days to 18 February` : "The arena is open" }),
       h("span", { class: "muted", text: w ? `${w.title}: ${w.done} of ${w.total} done${w.late ? ", behind plan" : ""}. Due ${shortDay(w.end)}.` : "Everything in the plan is done." })),
@@ -1064,12 +1089,113 @@ function planCard() {
 function viewPlan() {
   const left = daysTo(S.D.plan.goal);
   const chip = (it) => { const p = planPairs(it), d = p.filter((x) => x[2]).length, one = p.length === 1;
-    const [label, href] = it === "core" ? ["15 core lessons of the general course", "#course"] : it[0] === "F" ? [`${it} ${S.unitIx[it].title}`, "#unit-" + it] : /^A\d$/.test(it) ? [`${it} ${S.D.adv.find((u) => u.id === it).title}`, "#amodule-" + it] : S.advIx[it] ? [`${it} ${S.advIx[it].title}`, p[0][1]] : [p[0][0], p[0][1]];
+    const [label, href] = S.paperIx[it] || S.projectIx[it] || S.setIx[it] ? [uniName(it), uniLink(it)] : it === "core" ? ["15 core lessons of the general course", "#course"] : it[0] === "F" ? [`${it} ${S.unitIx[it].title}`, "#unit-" + it] : /^A\d$/.test(it) ? [`${it} ${S.D.adv.find((u) => u.id === it).title}`, "#amodule-" + it] : S.advIx[it] ? [`${it} ${S.advIx[it].title}`, p[0][1]] : [p[0][0], p[0][1]];
     return h("a", { class: "chip" + (d === p.length ? " ok" : d ? " open" : ""), href, text: label.replace("15", String(S.D.plan.core.length)) + (one ? (d ? " ✓" : "") : ` ${d}/${p.length}`), style: "white-space:normal" }); };
   view(h("section", { class: "panel read", style: "display:grid;gap:6px" }, h("h1", { text: left > 0 ? `${left} days to 18 February 2027` : "18 February has arrived" }),
     h("p", { class: "muted", text: "That's when the pricing arena opens. The plan assumes about 5 hours a week. Fundamentals has 200 lessons, so it only fits if you test out of the units you already know from school." }),
-    h("div", {}, ...planWeeks().map((w) => h("div", { class: "week" + (w.now ? " now" : "") }, h("div", { class: "when", text: "by " + shortDay(w.end) }),
-      h("div", {}, h("div", { class: "row", style: "justify-content:space-between" }, h("b", { text: w.title }), h("span", { class: "chip" + (w.done === w.total ? " ok" : ""), text: w.done === w.total ? "done" : `${w.done}/${w.total}${w.late ? " · behind" : ""}` })), h("div", { class: "chips" }, ...w.items.map(chip))))))));
+    ...[["To 18 February", S.D.plan.weeks], ["University: 12 weeks, about 4 hours each, beside the arena", S.D.plan.uni]].flatMap(([t, list]) => [h("h2", { text: t, style: "margin-top:14px" }), h("div", {}, ...planWeeks(list).map((w) => h("div", { class: "week" + (w.now ? " now" : "") }, h("div", { class: "when", text: "by " + shortDay(w.end) }),
+      h("div", {}, h("div", { class: "row", style: "justify-content:space-between" }, h("b", { text: w.title }), h("span", { class: "chip" + (w.done === w.total ? " ok" : ""), text: w.done === w.total ? "done" : `${w.done}/${w.total}${w.late ? " · behind" : ""}` })), h("div", { class: "chips" }, ...w.items.map(chip))))))])));
+}
+
+/* ---------- university: mock papers, data projects, textbook sets ---------- */
+const uniDone = (id) => !!S.st.uni.done[id];
+const uniMark = (id) => { if (!uniDone(id)) S.st.uni.done[id] = today(); Store.save(); };
+const uniTries = (pid) => S.st.uni.papers.filter((a) => a.paper === pid);
+const uniLink = (id) => (S.paperIx[id] ? "#paper-" + id : S.projectIx[id] ? "#project-" + id : "#uni");
+const uniName = (id) => (S.paperIx[id] ? `Mock paper ${id}` : S.projectIx[id] ? `${id} ${S.projectIx[id].title}` : `${{ mi: "Micro", st: "Statistics", ac: "Accounting", fi: "Finance" }[S.setIx[id].book.key]} textbook, chapter ${S.setIx[id].chapter}`);
+const draft = { get(k) { try { return JSON.parse(localStorage.getItem("mn-draft-" + k) || "null"); } catch { return null; } }, set(k, v) { try { v ? localStorage.setItem("mn-draft-" + k, JSON.stringify(v)) : localStorage.removeItem("mn-draft-" + k); } catch {} } };
+function viewUni() {
+  const U = S.D.uni, open = generalUnlocked();
+  const card = (href, eyebrow, title, note, ok) => h("a", { class: "unit", href }, h("span", { class: "tr", text: eyebrow }), h("span", { class: "t", text: title }), h("span", { class: "muted", text: note }), ok ? h("span", {}, h("b", { class: "chip ok", text: "done" })) : null);
+  view(h("section", { class: "panel", style: "display:grid;gap:10px" }, h("h1", { text: "University" }),
+      h("p", { class: "muted", style: "max-width:70ch;margin:0", text: "What a real course adds to lessons: exams on paper against the clock, messy real data, and long problem sets from a textbook." })),
+    open ? null : lockedPanel(),
+    h("section", { class: "panel", style: "display:grid;gap:12px" }, h("h2", { text: "Mock papers" }),
+      h("p", { class: "muted", style: "margin:0", text: `${U.minutes} minutes, ${U.total} points, pass at ${U.pass}. Written for this course in the style of first-year exams; they aren't past papers of any university. Each retake has new numbers.` }),
+      h("div", { class: "units" }, ...U.papers.map((p) => { const t = uniTries(p.id); return card("#paper-" + p.id, `${p.id} · ${p.course}`, p.title, t.length ? `best ${f2(Math.max(...t.map((a) => a.grade)), 1)}/30` : "Covers: " + p.topics, uniDone(p.id)); }))),
+    h("section", { class: "panel", style: "display:grid;gap:12px" }, h("h2", { text: "Data projects" }),
+      h("p", { class: "muted", style: "margin:0", text: "You write short Python programs on real data, one small step at a time. No experience needed: start with P1 and go in order." }),
+      h("div", { class: "units" }, ...U.projects.map((p) => card("#project-" + p.id, `${p.id} · about ${p.minutes / 60} h`, p.title, `${p.steps.reduce((a, s) => a + s.checks.length, 0)} checked answers`, uniDone(p.id))))),
+    h("section", { class: "panel", style: "display:grid;gap:14px" }, h("h2", { text: "Textbook sets" }),
+      h("p", { class: "muted", style: "margin:0", text: "Four free textbooks from OpenStax. Work on paper, compare with the solutions in the book, then tick the chapter." }),
+      ...U.books.map((b) => h("div", {}, h("h3", {}, h("a", { href: b.url, target: "_blank", rel: "noopener", text: b.title })), h("p", { class: "muted", style: "margin:4px 0", text: b.do }),
+        h("ul", { class: "ticks" }, ...b.sets.map((x) => h("li", {}, h("label", {}, h("input", { type: "checkbox", id: "set-" + x.id, checked: uniDone(x.id), disabled: !open || uniDone(x.id), onchange: (e) => { e.target.disabled = true; uniMark(x.id); toast("Set done."); } }), h("span", { text: `Chapter ${x.chapter}: ${x.title}` })),
+          needLink(x.lesson))))))));
+}
+function viewPaper(pid) {
+  const U = S.D.uni, p = S.paperIx[pid]; if (!p) return viewUni();
+  if (!generalUnlocked()) return view(h("div", { class: "read" }, lockedPanel()));
+  const host = h("div", { class: "read", style: "display:grid;gap:16px" }), key = "paper-" + pid;
+  let d = draft.get(key), clock = null;
+  const tag = (i, j) => `${i + 1}${"abcdefgh"[j]}`;
+  const head = (...kids) => h("section", { class: "panel", style: "display:grid;gap:10px" }, h("a", { href: "#uni", class: "eyebrow", text: `University · ${p.course}` }), h("h1", { text: `${pid} ${p.title}` }), ...kids);
+  view(host);
+  if (d && d.deadline > Date.now()) return work();
+  if (d) return mark(true);
+  const past = uniTries(pid);
+  host.append(head(h("p", { text: `${U.minutes} minutes, ${U.total} points, pass at ${U.pass}. Put paper, a pen and a calculator beside you, and close everything else. Numbers are checked for you. You mark the written answers yourself against a scheme.` }),
+    past.length ? h("span", { class: "muted", text: "Previous attempts: " + past.map((a) => `${a.date} ${f2(a.grade, 1)}/30`).join(", ") }) : null,
+    h("button", { class: "btn primary big", text: "Start the clock", onclick: () => { d = { v: past.length % p.versions.length, deadline: Date.now() + U.minutes * 60000, ans: {} }; draft.set(key, d); work(); } })));
+  function work() {
+    const box = h("div", {}); S.session = { box };
+    const time = h("span", { class: "timer", role: "timer" });
+    const up = () => { if (!time.isConnected) { clearInterval(clock); if (S.session && S.session.box === box) S.session = null; return; } const left = Math.max(0, d.deadline - Date.now()); time.textContent = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")} left`; if (!left) { clearInterval(clock); mark(true); } };
+    let sure = false;
+    host.replaceChildren(box, h("div", { class: "panel clockbar" }, h("b", { text: pid }), time, h("span", { class: "muted", text: "Your answers are kept if you close the page. The clock keeps running." })),
+      ...p.versions[d.v].map((pr, i) => h("section", { class: "panel", style: "display:grid;gap:14px" }, h("h2", { text: `${i + 1}. ${pr.title}` }), h("div", { class: "qtext", text: pr.text }),
+        ...pr.parts.map((q, j) => { const id = `ans-${tag(i, j)}`, save = (e) => { d.ans[tag(i, j)] = e.target.value; draft.set(key, d); };
+          return h("div", { class: "qpart" }, h("label", { for: id }, h("b", { text: tag(i, j) + ") " }), q.text + " ", h("span", { class: "chip", text: q.points === 1 ? "1 point" : `${q.points} points` })),
+            q.marks ? h("textarea", { id, oninput: save, placeholder: "Write here or on paper", style: "min-height:76px;font:15px/1.5 var(--f-ui)" }, d.ans[tag(i, j)] || "") : h("input", { id, class: "numin", inputmode: "decimal", autocomplete: "off", placeholder: "Number", value: d.ans[tag(i, j)] || "", oninput: save })); }))),
+      h("button", { class: "btn primary big", text: "Hand in", onclick: (e) => { if (!sure) { sure = true; e.target.textContent = "Hand in now? You can't change answers afterwards"; return; } clearInterval(clock); mark(false); } }));
+    clock = setInterval(up, 1000); up();
+    window.scrollTo(0, 0);
+  }
+  function mark(timeUp) {
+    d.deadline = 0; draft.set(key, d);
+    const box = h("div", {}); S.session = { box };
+    const got = {}, total = h("b", { class: "num" }), sum = () => Object.values(got).reduce((a, b) => a + b, 0), show = () => { total.textContent = `${f2(sum(), 1)}/30`; };
+    const tick = (label, on) => h("label", { class: "mark" }, h("input", { type: "checkbox", onchange: (e) => { on(e.target.checked); show(); } }), h("span", { text: label }));
+    host.replaceChildren(box, head(h("p", { text: (timeUp ? "Time's up. " : "") + "The numbers are marked. For each written answer, tick only the points you really made. Be as strict as a stranger would be." })),
+      ...p.versions[d.v].map((pr, i) => h("section", { class: "panel", style: "display:grid;gap:14px" }, h("h2", { text: `${i + 1}. ${pr.title}` }), h("div", { class: "qtext", text: pr.text }),
+        ...pr.parts.map((q, j) => { const t = tag(i, j), raw = (d.ans[t] || "").trim(); got[t] = 0;
+          const title = h("div", {}, h("b", { text: t + ") " }), q.text);
+          if (q.marks) return h("div", { class: "qpart" }, title, raw ? h("blockquote", { class: "own", text: raw }) : null, h("div", { class: "fb hint" }, h("b", { text: "Model answer" }), h("div", { text: q.sol })), ...q.marks.map((m) => tick(m, (on) => { got[t] += on ? 1 : -1; })));
+          const v = parseNum(raw), ok = v !== null && matches(q, v); if (ok) got[t] = q.points;
+          return h("div", { class: "qpart" }, title, h("div", { class: "fb " + (ok ? "good" : "badf") }, h("b", { text: ok ? `Correct: ${q.points}/${q.points}` : raw ? `Your answer: ${raw}. Correct: ${fmt(q.answer)}` : `No answer. Correct: ${fmt(q.answer)}` }), h("div", { text: q.sol })),
+            !ok && v !== null && pr.parts.slice(0, j).some((x) => !x.marks) ? tick(`My method was right and only an earlier number was wrong (${f2(q.points / 2, 1)} of ${q.points})`, (on) => { got[t] = on ? q.points / 2 : 0; }) : null); }))),
+      h("div", { class: "panel clockbar bottom" }, h("span", {}, "Total ", total), h("button", { class: "btn primary", text: "Save result", onclick: () => {
+        const g = sum(), ok = g >= U.pass; S.st.uni.papers.push({ date: today(), paper: pid, v: d.v, right: g, total: U.total, grade: g }); if (ok) S.st.uni.done[pid] = S.st.uni.done[pid] || today(); Store.save(); draft.set(key, null); S.session = null;
+        host.replaceChildren(h("div", { class: "panel" }, h("div", { class: "result" }, h("span", { class: "big", text: `${f2(g, 1)}/30` }), h("b", { text: ok ? "Passed." : `Not passed yet; you need ${U.pass}. Redo the parts you missed on paper before the next attempt.` }), h("span", { class: "muted", text: "The next attempt has new numbers." }), h("div", { class: "row", style: "justify-content:center" }, h("a", { class: "btn primary", href: "#uni", text: "Back to University" }), h("a", { class: "btn", href: "#plan", text: "Study plan" }))))); window.scrollTo(0, 0);
+      } })));
+    show(); window.scrollTo(0, 0);
+  }
+}
+function viewProject(id) {
+  const p = S.projectIx[id]; if (!p) return viewUni();
+  if (!generalUnlocked()) return view(h("div", { class: "read" }, lockedPanel()));
+  const key = "project-" + id, vals = draft.get(key) || {}, all = p.steps.flatMap((s) => s.checks), good = new Set(), status = h("b", { class: "num" });
+  const near = (a, b) => Math.abs(a - b) <= Math.max(0.005 * Math.abs(b), 1e-9);
+  const upd = () => { status.textContent = `${good.size}/${all.length}`; if (good.size === all.length && !uniDone(id)) { uniMark(id); toast(`${id} complete.`); } };
+  const row = (c) => {
+    const inp = h("input", { id: "v-" + c.name, class: "numin", inputmode: "decimal", autocomplete: "off", placeholder: "Value from your program", value: vals[c.name] || "" }), fb = h("div", { "aria-live": "polite" });
+    const run = (quiet) => { const v = parseNum(inp.value.replace("−", "-")); if (inp.value.trim() === "") { fb.replaceChildren(); good.delete(c.name); return upd(); }
+      vals[c.name] = inp.value; draft.set(key, vals); const ok = v !== null && near(v, c.value); good[ok ? "add" : "delete"](c.name);
+      const why = v === null ? "Type one number." : near(-v, c.value) ? "Right size, wrong sign: check the order of the subtraction." : near(v * 100, c.value) || near(v / 100, c.value) ? "Off by a factor of 100: percent or fraction?" : "Not yet.";
+      if (!(quiet && !ok)) fb.replaceChildren(h("div", { class: "fb " + (ok ? "good" : "badf") }, h("span", {}, ok ? "Correct." : why, ok || v === null ? null : [" Hint: ", h("code", { text: c.hint })]))); upd(); };
+    const el = h("form", { class: "qpart", onsubmit: (e) => { e.preventDefault(); run(false); } }, h("label", { for: "v-" + c.name }, h("code", { text: c.name }), " " + c.q), h("div", { class: "ans" }, inp, h("button", { class: "btn", text: "Check" })), fb);
+    if (inp.value) run(true); return el;
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(p.starter); toast("Starter file copied."); } catch { code.open = true; toast("Couldn't copy. Select the text below instead."); } };
+  const code = h("details", {}, h("summary", { class: "muted", text: "Show the starter file" }), h("pre", { class: "codebox" }, p.starter));
+  view(h("article", { class: "read", style: "display:grid;gap:16px" },
+    h("section", { class: "panel", style: "display:grid;gap:12px" }, h("a", { href: "#uni", class: "eyebrow", text: "University · data project" }), h("h1", { text: `${id} ${p.title}` }), h("div", { class: "chips" }, h("span", { class: "muted", text: `About ${p.minutes / 60} hours. Builds on` }), ...p.needs.map(needLink)), md(p.intro)),
+    h("section", { class: "panel", style: "display:grid;gap:12px" }, h("h2", { text: "Where to write your program" }),
+      h("p", { style: "margin:0" }, h("b", { text: "In the browser, nothing to install: " }), "copy the starter file, open a new notebook in Google Colab, paste it into the first cell and press the play button. Then type the values your program prints below. Colab needs a Google account."),
+      h("p", { style: "margin:0" }, h("b", { text: "In the terminal: " }), h("code", { text: `course/run.sh u project ${id}` }), " creates the file, and ", h("code", { text: `course/run.sh u project ${id} check` }), " runs it and checks every value for you."),
+      h("div", { class: "row" }, h("button", { class: "btn primary", text: "Copy starter file", onclick: copy }), h("a", { class: "btn", href: "https://colab.research.google.com/#create=true", target: "_blank", rel: "noopener", text: "Open Google Colab" })), code),
+    ...p.steps.map((s, i) => h("section", { class: "panel", style: "display:grid;gap:14px" }, h("span", { class: "eyebrow", text: `Step ${i + 1} of ${p.steps.length}` }), h("h2", { text: s.title }), md(s.body), ...s.checks.map(row))),
+    h("section", { class: "panel", style: "display:grid;gap:10px" }, h("div", {}, status, " values right"), h("details", {}, h("summary", { text: "Show a finished program" }), h("p", { class: "muted", text: "Try every step first. Reading a solution feels like learning, but writing it is what teaches you." }), h("pre", { class: "codebox" }, p.solution)))));
+  upd();
 }
 
 /* ---------- advanced ---------- */
@@ -1239,6 +1365,7 @@ function viewProgress() {
     h("div", { class: "panel", style: "display:grid;gap:8px" }, h("h2", { text: "Progress" }),
       h("div", {}, `Fundamentals: `, h("b", { class: "num", text: `${doneCount()}/${S.order.length}` }), " lessons passed"),
       h("div", {}, `Advanced: `, h("b", { class: "num", text: `${advDone()}/${S.advOrder.length}` }), " lessons passed"),
+      h("div", {}, `University: `, h("b", { class: "num", text: `${S.D.uni.papers.filter((p) => uniDone(p.id)).length}/${S.D.uni.papers.length}` }), " papers passed, ", h("b", { class: "num", text: `${S.D.uni.projects.filter((p) => uniDone(p.id)).length}/${S.D.uni.projects.length}` }), " projects"),
       h("div", {}, `Answers: `, h("b", { class: "num", text: `${right + wrong}` }), ` (${right + wrong ? Math.round((100 * right) / (right + wrong)) : 0}% correct)`),
       h("div", {}, "Review boxes (1 shaky … 5 mastered): ", h("b", { class: "num", text: boxes.join(" · ") })),
       weak.length ? h("div", {}, "Weakest lessons: ", h("b", { text: weak.map(([id, a]) => `${id} (${Math.round(a * 100)}%)`).join(", ") })) : null,
@@ -1284,13 +1411,15 @@ function syncPanel() {
 /* ---------- router ---------- */
 function route() {
   const r = location.hash.slice(1) || "home";
-  setNav(r.startsWith("lesson-") || r.startsWith("unit-") ? "fundamentals" : r.startsWith("glesson-") || ["quiz", "exam", "map"].includes(r) ? "course" : /^(alesson-|amodule-|aexam)/.test(r) ? "advanced" : ["challenge", "final"].includes(r) ? "fundamentals" : r);
+  setNav(r.startsWith("lesson-") || r.startsWith("unit-") ? "fundamentals" : r.startsWith("glesson-") || ["quiz", "exam", "map"].includes(r) ? "course" : /^(alesson-|amodule-|aexam)/.test(r) ? "advanced" : /^(paper|project)-/.test(r) ? "uni" : ["challenge", "final"].includes(r) ? "fundamentals" : r);
   if (r.startsWith("lesson-")) return viewLesson(unhid(r.slice(7)));
   if (r.startsWith("alesson-")) return viewALesson(unhid(r.slice(8)));
+  if (r.startsWith("paper-")) return viewPaper(r.slice(6));
+  if (r.startsWith("project-")) return viewProject(r.slice(8));
   if (r.startsWith("amodule-")) return viewModule(r.slice(8));
   if (r.startsWith("unit-")) return viewUnit(r.slice(5));
   if (r.startsWith("glesson-")) return viewGLesson(unhid(r.slice(8)));
-  ({ home: viewHome, fundamentals: viewFundamentals, practice: viewPractice, review: viewReview, final: viewFinal, course: viewCourse, quiz: viewQuiz, exam: viewExam, glossary: viewGlossary, map: viewMap, progress: viewProgress, advanced: viewAdvanced, aexam: viewAExam, plan: viewPlan, challenge: viewChallenge }[r] || viewHome)();
+  ({ home: viewHome, fundamentals: viewFundamentals, practice: viewPractice, review: viewReview, final: viewFinal, course: viewCourse, quiz: viewQuiz, exam: viewExam, glossary: viewGlossary, map: viewMap, progress: viewProgress, advanced: viewAdvanced, uni: viewUni, aexam: viewAExam, plan: viewPlan, challenge: viewChallenge }[r] || viewHome)();
 }
 window.addEventListener("hashchange", route);
 

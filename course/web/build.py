@@ -23,6 +23,7 @@ sys.path.insert(0, str(COURSE))
 import advanced as A  # noqa: E402
 import fundamentals as F  # noqa: E402
 import plan as P  # noqa: E402
+import uni as U  # noqa: E402
 from agenerators import AGENERATORS  # noqa: E402
 from fgenerators import FGENERATORS  # noqa: E402
 from generators import GENERATORS  # noqa: E402
@@ -127,6 +128,7 @@ def main() -> None:
                    "leitnerDays": {"1": 0, "2": 1, "3": 3, "4": 7, "5": 16}},
         "fund": units_export(F.units()),
         "adv": units_export(A.units()),
+        "uni": U.export(),
         "plan": P.export(A.core_general()),
         "general": general_export(),
         "questions": [{**q, "traps": {str(k): v for k, v in q.get("traps", {}).items()}} for q in QUESTIONS],
@@ -150,6 +152,7 @@ def main() -> None:
           f"{sum(len(u['lessons']) for u in data['fund'])} fundamentals lessons, {n_ex} mastery exercises, "
           f"{sum(len(m['lessons']) for m in data['general'])} general lessons, "
           f"{sum(len(u['lessons']) for u in data['adv'])} advanced lessons, {len(QUESTIONS)} questions, "
+          f"{len(data['uni']['papers'])} papers, {len(data['uni']['projects'])} projects, "
           f"{n_bank} practice exercises from {len(FGENERATORS) + len(GENERATORS) + len(AGENERATORS)} generators")
 
 

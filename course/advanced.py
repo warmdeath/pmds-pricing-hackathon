@@ -282,10 +282,13 @@ def cmd_exam(ui, state: dict, seed: int | None = None, minutes: float = EXAM_MIN
 # ------------------------------------------------------------------------ plan
 def week_progress(state: dict, items: list[str]) -> tuple[int, int]:
     """(done, total) for a plan week, counted in lessons and exams."""
-    fp, ap = F.fstate(state)["passed"], astate(state)["passed"]
+    from uni import known_ids, ustate
+    fp, ap, up = F.fstate(state)["passed"], astate(state)["passed"], ustate(state)["done"]
     done = total = 0
     for it in items:
-        if it == "final":
+        if it in known_ids():
+            pairs = [it in up]
+        elif it == "final":
             pairs = [F.fstate(state)["final_passed"]]
         elif it == "exam":
             pairs = [astate(state)["final_passed"]]
@@ -301,13 +304,18 @@ def week_progress(state: dict, items: list[str]) -> tuple[int, int]:
 
 def cmd_plan(ui, state: dict, today: date | None = None) -> None:
     today = today or date.today()
-    ui.console.print(ui.Panel(f"[bold]{(P.GOAL - today).days} days[/] to 18 February 2027, when the arena opens. "
-                              "About 5 hours a week.", border_style="cyan"))
+    ui.console.print(ui.Panel((f"[bold]{(P.GOAL - today).days} days[/] to 18 February 2027, when the arena opens. " if today < P.GOAL
+                               else "[bold]The arena is open.[/] ") +
+                              "About 5 hours a week until then; after it about 4 for University, beside the arena.",
+                              border_style="cyan"))
     table = ui.Table(show_header=True, header_style="bold")
     for col in ("by", "week", "covers", "done"):
         table.add_column(col)
-    current = next((d for d, _, _ in P.WEEKS if d >= today), None)
-    for d, title, items in P.WEEKS:
+    weeks = P.WEEKS + P.UNI_WEEKS
+    current = next((d for d, _, _ in weeks if d >= today), None)
+    for d, title, items in weeks:
+        if d == P.UNI_WEEKS[0][0]:
+            table.add_section()
         done, total = week_progress(state, items)
         mark = "✔" if done == total else "▶" if d == current else "late" if d < today else ""
         names = {"core": "general " + ", ".join(core_general()), "final": "Fundamentals final", "exam": "advanced exam"}

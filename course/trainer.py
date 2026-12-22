@@ -58,6 +58,7 @@ import advanced as A  # noqa: E402
 import fundamentals as F  # noqa: E402
 from agenerators import AGENERATORS  # noqa: E402
 import progress  # noqa: E402
+import uni as U  # noqa: E402
 from fgenerators import FGENERATORS  # noqa: E402
 from generators import GENERATORS, Exercise  # noqa: E402
 from glossary import GLOSSARY  # noqa: E402
@@ -508,6 +509,10 @@ def cmd_progress(state: dict) -> None:
     adv = A.astate(state)
     console.print(f"[bold]Advanced[/]: {len(adv['passed'])}/{len(A.lessons())} lessons passed"
                   + (", exam passed" if adv["final_passed"] else ""))
+    done = U.ustate(state)["done"]
+    console.print(f"[bold]University[/]: {sum(p[0] in done for p in U.X.PAPERS)}/{len(U.X.PAPERS)} papers passed, "
+                  f"{sum(p.id in done for p in U.projects())}/{len(U.projects())} projects, "
+                  f"{sum(x['id'] in done for x in U.sets())}/{len(U.sets())} textbook sets")
     lessons = all_lessons()
     read = len([lesson for lesson in lessons if lesson["id"] in state["read"]])
     right = sum(s["right"] for s in state["stats"].values())
@@ -575,6 +580,8 @@ def cmd_selftest() -> int:
     problems += fproblems
     aproblems, astats = A.selftest_problems()
     problems += aproblems
+    uproblems, ustats = U.selftest_problems()
+    problems += uproblems
     flessons = {x.id for x in F.lessons()} | {x.id for x in A.lessons()}
     problems += [f"{x.id} has no practice generator" for x in A.lessons()
                  if x.id not in {g.lesson for g in AGENERATORS}]
@@ -597,6 +604,8 @@ def cmd_selftest() -> int:
                   f"{len(FGENERATORS)} practice generators")
     console.print(f"Advanced: {astats['units']} modules, {astats['lessons']} lessons ({astats['words']:,} words), "
                   f"{astats['exercises']} mastery exercises, {len(AGENERATORS)} practice generators")
+    console.print(f"University: {ustats['papers']} mock papers × {U.X.VERSIONS} versions, {ustats['projects']} data projects "
+                  f"({ustats['checks']} checked answers), {ustats['sets']} textbook sets")
     words = sum(len((HERE / "content" / lesson["file"]).read_text().split()) for lesson in all_lessons()
                 if (HERE / "content" / lesson["file"]).exists())
     console.print(f"{len(all_lessons())} lessons ({words:,} words), {len(QUESTIONS)} concept questions, "
@@ -657,7 +666,7 @@ def _lesson_key(lid: str):
 
 MENU = [
     ("0", "FUNDAMENTALS", "start here: 200 micro-lessons that unlock everything else"),
-    ("p", "Plan", "week by week to 18 February"),
+    ("p", "Plan", "week by week to 18 February, then to May"),
     ("1", "Syllabus", "all modules and lessons, with your progress"),
     ("2", "Learn", "read a lesson, then check questions"),
     ("3", "Practice", "unlimited auto-checked numeric exercises"),
@@ -668,15 +677,18 @@ MENU = [
     ("8", "Mechanics map", "where concepts appear in the simulator"),
     ("9", "Progress", "your statistics"),
     ("a", "ADVANCED", "38 dense lessons on the ideas that explain the most"),
+    ("u", "UNIVERSITY", "mock exams, Python projects on real data, textbook sets"),
 ]
 
 
-GATED_KEYS = {"2", "3", "4", "5", "8", "a"}
+GATED_KEYS = {"2", "3", "4", "5", "8", "a", "u"}
 
 
 def ui() -> "F.UI":
-    return F.UI(console, ask, pause, run_mcq, run_exercise, _shuffled, save_state, record,
-                Markdown, Panel, Table, Quit)
+    kit = F.UI(console, ask, pause, run_mcq, run_exercise, _shuffled, save_state, record,
+               Markdown, Panel, Table, Quit)
+    kit.parse = parse_number
+    return kit
 
 
 def fundamentals_menu(state: dict) -> None:
@@ -708,6 +720,20 @@ def fundamentals_menu(state: dict) -> None:
                 F.cmd_challenge(ui(), state)
         except Quit:
             return
+
+
+def run_uni(state: dict, action: str, target: str | None, step: str | None = None,
+            version: int | None = None, minutes: float = 90) -> None:
+    if action == "paper":
+        U.cmd_paper(ui(), state, target, version, minutes)
+    elif action == "project":
+        U.cmd_project(ui(), state, target, step or "show")
+    elif action == "books":
+        U.cmd_books(ui(), state)
+    elif action == "done":
+        U.cmd_done(ui(), state, target)
+    else:
+        U.cmd_overview(ui(), state)
 
 
 def menu() -> None:
@@ -746,6 +772,11 @@ def menu() -> None:
                     A.cmd_practice(ui(), state, None)
                 else:
                     A.cmd_learn(ui(), state, target or None)
+            elif choice == "u":
+                U.cmd_overview(ui(), state)
+                target = ask("paper (ST-1), project (P1, or 'P1 check') or 'books':").split()
+                run_uni(state, ("project" if U.project(target[0]) else target[0] if target[0] == "books" else "paper") if target else "overview",
+                        target[0] if target else None, target[1] if len(target) > 1 else None)
             elif choice == "1":
                 cmd_syllabus(state=state)
             elif choice == "2":
@@ -790,7 +821,14 @@ def main() -> int:
         p.add_argument("target", nargs="?")
         p.add_argument("--no-pause", action="store_true")
         p.add_argument("--seed", type=int)
-    sub.add_parser("plan", help="the week-by-week plan to 18 February 2027")
+    for name in ("u", "university"):
+        p = sub.add_parser(name, help="mock exams, data projects, textbook sets")
+        p.add_argument("action", nargs="?", default="overview", choices=["overview", "paper", "project", "books", "done"])
+        p.add_argument("target", nargs="?")
+        p.add_argument("step", nargs="?", choices=["show", "check", "solution"])
+        p.add_argument("--version", type=int, choices=range(4))
+        p.add_argument("--minutes", type=float, default=U.X.MINUTES)
+    sub.add_parser("plan", help="the week-by-week plan")
     sub.add_parser("syllabus")
     p = sub.add_parser("learn")
     p.add_argument("lesson", nargs="?")
@@ -852,6 +890,8 @@ def main() -> int:
                 A.cmd_exam(ui(), state, args.seed)
             else:
                 A.cmd_overview(ui(), state)
+        elif args.cmd in ("u", "university"):
+            run_uni(state, args.action, args.target, args.step, args.version, args.minutes)
         elif args.cmd == "plan":
             A.cmd_plan(ui(), state)
         elif args.cmd in ("learn", "practice", "quiz", "exam", "map") and locked_notice(state):

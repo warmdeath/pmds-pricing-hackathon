@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 
 import advanced as A  # noqa: E402
 import fundamentals as F  # noqa: E402
+import uni as U  # noqa: E402
 from rich.console import Console  # noqa: E402
 from rich.markdown import Markdown  # noqa: E402
 from rich.panel import Panel  # noqa: E402
@@ -167,6 +168,64 @@ class CLI(unittest.TestCase):
     def test_selftest(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIn("all checks passed", self.run_cli("selftest", state_file=Path(tmp) / "s.json"))
+
+
+class University(unittest.TestCase):
+    def test_papers(self):
+        self.assertEqual(U.X.selftest_problems(), [])
+        for pid, *_ in U.X.PAPERS:                       # every version has its own numbers
+            texts = {U.X.problems(pid, v)[0].text for v in range(U.X.VERSIONS)}
+            self.assertEqual(len(texts), U.X.VERSIONS)
+
+    def test_attempts_change_the_version(self):
+        state = fresh_state()
+        self.assertEqual(U.next_version(state, "ST-1"), 0)
+        U.add_attempt(state, "ST-1", 12)
+        self.assertNotIn("ST-1", state["uni"]["done"])
+        U.add_attempt(state, "ST-1", 18, 1)
+        self.assertIn("ST-1", state["uni"]["done"])
+        self.assertEqual(U.next_version(state, "ST-1"), 2)
+        self.assertEqual(U.next_version(state, "MI-1"), 0)
+
+    def test_locked_before_the_final(self):
+        os.environ.pop("COURSE_UNLOCK_ALL", None)
+        ui = fake_ui(True)
+        U.cmd_paper(ui, fresh_state(), "ST-1")
+        self.assertIn("opens with the Fundamentals final", ui.console.file.getvalue())
+
+    def test_project_runner_and_judge(self):
+        p = U.project("P1")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p1.py"
+            path.write_text("n_journals = 180\nmean_price = -417.7222\nmedian_price = [1, 2]\n")
+            out = subprocess.run([sys.executable, str(HERE / "projects" / "run_user.py"), str(path), *[c.name for c in p.checks]],
+                                 capture_output=True, text=True, timeout=60).stdout
+            got = {c.name: (s, m) for c, s, m in U.judge(p, json.loads(out.split("@@RESULT@@")[1]))}
+            self.assertEqual(got["n_journals"][0], "ok")
+            self.assertIn("wrong sign", got["mean_price"][1])
+            self.assertIn("whole column", got["median_price"][1])
+            self.assertEqual(got["max_price"][0], "todo")
+            path.write_text("x = 1\ny = z\n")
+            out = subprocess.run([sys.executable, str(HERE / "projects" / "run_user.py"), str(path), "x"],
+                                 capture_output=True, text=True, timeout=60).stdout
+            err = json.loads(out.split("@@RESULT@@")[1])["error"]
+            self.assertEqual((err["type"], err["line"]), ("NameError", 2))
+
+    @unittest.skipUnless(os.environ.get("COURSE_ONLINE") == "1", "set COURSE_ONLINE=1 to run the projects on the real data")
+    def test_solutions_on_real_data(self):
+        for p in U.projects():
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / f"{p.id.lower()}.py"
+                path.write_text((U.PROJECT_DIR / "solutions" / path.name).read_text())
+                _, result = U.run_file(path, [c.name for c in p.checks])
+                self.assertIsNone(result["error"])
+                self.assertEqual({s for _, s, _ in U.judge(p, result)}, {"ok"}, p.id)
+
+    def test_plan_covers_everything(self):
+        import plan
+        items = [i for _, _, it in plan.WEEKS + plan.UNI_WEEKS for i in it]
+        self.assertEqual(U.known_ids() - set(items), set())
+        self.assertEqual(len(items), len(set(items)))
 
 
 if __name__ == "__main__":
