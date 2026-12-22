@@ -35,6 +35,7 @@ PHONE = {
     "exams": [{"date": "2026-03-02", "right": 15, "total": 20, "grade": 22.5}],
     "fund": {"passed": {"F1.3": "2026-03-02"}, "finals": [{"date": "2026-03-02", "right": 20, "total": 30, "grade": 20.0}],
              "final_passed": True},
+    "adv": {"passed": {"A0.1": "2026-03-03"}, "finals": [], "final_passed": False},
     "updated": 2000,
 }
 
@@ -50,6 +51,7 @@ class MergeRules(unittest.TestCase):
         self.assertEqual(m["stats"]["F1.1"], {"right": 3, "wrong": 4})     # max of each count
         self.assertEqual(len(m["fund"]["finals"]), 1)
         self.assertEqual(m["updated"], 2000)
+        self.assertEqual(m["adv"]["passed"], {"A0.1": "2026-03-03"})       # Advanced progress syncs too
 
     def test_order_and_repetition_do_not_matter(self):
         ab, ba = progress.merge(LAPTOP, PHONE), progress.merge(PHONE, LAPTOP)

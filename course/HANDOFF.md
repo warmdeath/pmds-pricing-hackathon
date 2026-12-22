@@ -15,7 +15,7 @@ ends over **one set of content files**:
     https://claude.ai/artifact/Fy1XmEDNyKsrTZhTrzEcKG
   - local: `course/run.sh web`, then http://localhost:8765.
 
-Two sections:
+Three sections:
 
 - **Fundamentals** (done first): 18 units, 200 micro-lessons, 617 mastery
   questions, 83 practice generators. It covers probability and statistics,
@@ -26,6 +26,14 @@ Two sections:
   158 concept questions, 58 generators, a 203-term glossary, and a 22-entry
   "mechanics map".
 
+- **Advanced** (opens with the same final): 7 modules (A0 maths toolkit, A1-A6),
+  38 lessons, 196 questions, 39 generators, 34 charts. All modules open at once;
+  lessons open in order inside a module. Exam: 20 questions, 90 minutes, /30.
+
+**Target date: 18 February 2027**, when the arena opens by itself
+(`arena/tools/date_lock.py`; the arena no longer depends on this course). The
+user studies about 5 hours a week; `plan.py` holds the eight-week plan.
+
 ### Rules both front ends enforce (keep them identical)
 
 - **Unlock order:** Fundamentals lessons unlock in order. A lesson passes with
@@ -35,6 +43,8 @@ Two sections:
   round-robin over the units from the static questions and generator banks,
   90 minutes, graded out of 30. **≥ 18 unlocks the general course.** It can be
   retaken.
+- **Test out:** `f challenge` / `#challenge`: 10 questions from the current unit,
+  one attempt, no hints; 8 right passes all its lessons.
 - **Numeric answers:** two attempts plus a hint in checks and practice; one
   attempt and no hint in finals and exams. "Show solution" counts as wrong.
 - **Spaced repetition:** Leitner boxes with intervals of 0, 1, 3, 7 and 16 days.
@@ -47,15 +57,18 @@ Two sections:
 | --- | --- |
 | `course/fundamentals/uNN_*.md` | Fundamentals lessons + mastery questions (format in `fundamentals.py` docstring: `@num`/`@mcq`, `=` answer `~tol` `%`, `?` hint, `x value \| trap`, `+`/`-` options, `!` solution) |
 | `course/fundamentals.py` | parser, unlock logic, mastery check, final, selftest checks (incl. the "question must stand alone" regex `DEPENDENT`) |
+| `course/advanced/aN_*.md` | Advanced lessons, same format plus `@meta needs=… widget=…`, `c <python formula>` (required for each `@num`, checked by the selftest) and LaTeX in bodies only |
+| `course/advanced.py`, `agenerators.py`, `plan.py` | Advanced commands and LaTeX-to-text for the terminal; its generators; the plan |
+| `course/web/advanced-charts.js`, `web/vendor/` | Advanced charts (`ADV_WIDGETS`, same format as `WIDGETS`); vendored KaTeX 0.16.11 (MathML output, no fonts or CSS) |
 | `course/fgenerators.py` | Fundamentals practice generators (35 re-tagged from `generators.py` + new ones) |
 | `course/content/m1..m4/*.md`, `syllabus.py` | general-course lessons |
 | `course/questions.py`, `generators.py`, `glossary.py`, `simmap.py` | general-course questions, generators (`Exercise.matches` = answer tolerance rules), glossary, mechanics map |
 | `course/progress.py` | **shared progress format + merge rules** (see §4) |
 | `course/trainer.py` | terminal UI (rich), gate, `f …` commands, `sync`, selftest |
 | `course/web/app.html` | the whole browser app (vanilla JS, ~1,150 lines): router, question runner, 21 SVG chart widgets, built-in Markdown renderer, storage modes |
-| `course/web/build.py` | exports everything to `course/web/dist/data.json` (git-ignored) and samples generators into a 3,847-item practice bank; `WIDGETS` maps lesson id → charts |
+| `course/web/build.py` | exports everything to `course/web/dist/data.json` (git-ignored) and samples generators into a 4,800-item practice bank; `WIDGETS` maps lesson id → charts |
 | `course/web/serve.py` | local server: static `dist/` + `GET/PUT /api/progress` on `course/.progress.json` |
-| `course/tests/test_course.py`, `test_sync.py` | 14 tests (content, unlocking, final gate, CLI gate, merge rules, JS/Python merge parity via node, server, `sync`) |
+| `course/tests/test_course.py`, `test_sync.py` | 20 tests (content, unlocking, final gate, CLI gate, merge rules, JS/Python merge parity via node, server, `sync`) |
 
 ## 3. Everyday commands
 
@@ -82,7 +95,8 @@ course/run.sh web
 1. Read the artifact first (`Artifact` action `read` with the URL above).
 2. Rebuild `dist/data.json`.
 3. Publish `course/web/app.html` with `url` set to the URL above and
-   `files: {"data.json": "course/web/dist/data.json"}`.
+   `files` = `data.json`, `advanced-charts.js` and `katex.min.js`, all from
+   `course/web/dist/`.
 
 Omit `capabilities` so the stored `{db, user, downloads}` carries forward.
 Republishing keeps the user's saved progress. The page has no thumbnail (pages
@@ -107,6 +121,7 @@ Bridge to the published page:
 Merge rules live in `progress.merge()` and `mergeStates()` in `app.html`.
 **They must stay identical, and `test_sync.py` checks parity.** The rules:
 
+- `fund` and `adv` have the same shape and the same rules;
 - read and passed lessons: union (earliest date);
 - `final_passed`: OR;
 - finals and exams: union of attempts, keyed with canonical number text
@@ -152,9 +167,10 @@ Merge rules live in `progress.merge()` and `mergeStates()` in `app.html`.
 - **Practice bank is finite:** the browser's practice is a fixed bank (the
   terminal generates new exercises without limit). It could be enlarged with
   `BANK_PER_GENERATOR` in `build.py`, or generators could be ported to JS.
-- **Formulas are plain text** in code blocks. KaTeX from cdnjs would typeset
-  them; the app also has to work offline (`course/run.sh web`), so keep a
-  fallback.
+- **Formulas:** Advanced lessons are typeset (LaTeX to MathML); Fundamentals and
+  the general course still use plain text in code blocks.
+- **The Advanced section hasn't been used by a learner yet.** Numeric answers are
+  machine-checked, explanations and multiple-choice answers aren't.
 - **Terminal missions (offered, not built):** a short track of real terminal
   tasks in the repo (navigate, run the arena, read an error, git commit/push),
   each with a checker, to build the terminal skills the hackathon needs.

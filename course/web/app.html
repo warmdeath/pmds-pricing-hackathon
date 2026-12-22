@@ -1,8 +1,9 @@
 <title>Margin Notes</title>
+<meta name="claude:search" content="A self-study course in economics, statistics and finance. Short lessons with interactive charts, mastery checks, practice exercises, spaced review and graded exams, from high-school basics to an advanced section on pricing, strategy, auctions, causal inference and valuation. Looks like a calm study desk with graph-paper charts; also a study plan, a glossary and progress sync.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Math&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
 /* Layout: a study desk — top bar, one reading column for lessons (~68ch),
    a two-column dashboard on wide screens, everything single-column on phones.
@@ -89,7 +90,9 @@ h3 { font-size: 16px }
 .track-Reasoning { --tc: var(--accent) }
 .track-Statistics { --tc: var(--supply) }
 .track-Accounting-finance { --tc: var(--good) }
-.track-Mixed { --tc: var(--muted) }
+.track-Mixed, .track-Toolkit { --tc: var(--muted) }
+.track-Microeconomics, .track-Macroeconomics { --tc: var(--accent) }
+.track-Game-theory { --tc: var(--good) }
 .unit .tr { font: 600 11px var(--f-ui); color: var(--tc); letter-spacing: .06em; text-transform: uppercase }
 .lessons { list-style: none; margin: 0; padding: 0; display: grid }
 .lessons li a, .lessons li span { display: flex; gap: 12px; align-items: baseline; padding: 10px 4px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink) }
@@ -100,6 +103,7 @@ h3 { font-size: 16px }
 .prose { font: 17px/1.65 var(--f-read); min-width: 0 }
 .prose h2 { font-size: 21px; margin: 28px 0 8px }
 .prose h3 { margin: 22px 0 6px }
+.prose h4 { font: 600 17.5px/1.35 var(--f-display); margin: 26px 0 6px }
 .prose p, .prose ul, .prose ol { margin: 0 0 14px }
 .prose li { margin: 4px 0 }
 .prose pre { font: 14.5px/1.55 var(--f-mono); background: var(--accent-soft); color: var(--ink); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 0 0 16px }
@@ -108,6 +112,15 @@ h3 { font-size: 16px }
 .prose blockquote { margin: 0 0 16px; padding: 12px 16px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--supply); border-radius: 6px }
 .prose blockquote p:last-child { margin: 0 }
 .tablebox { overflow-x: auto; margin: 0 0 16px }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Noto Sans Math", math; font-size: 1.04em }
+.eq { overflow-x: auto; margin: 4px 0 18px; padding: 10px 12px; text-align: center; font-size: 1.08em }
+.eq math { display: inline-block; margin: 3px 14px }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.chips a.chip { text-decoration: none; padding: 5px 10px }
+.week { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 4px 16px; padding: 14px 4px; border-bottom: 1px solid var(--line) }
+.week > .when { font: 500 13px/1.6 var(--f-mono); color: var(--muted) }
+.week.now { background: var(--accent-soft); border-radius: 8px; padding-inline: 12px }
+.week > div { display: grid; gap: 8px; min-width: 0 }
 .prose table { border-collapse: collapse; font: 14px/1.4 var(--f-ui); min-width: 100% }
 .prose th, .prose td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left; font-variant-numeric: tabular-nums }
 .prose th { font-weight: 600; background: var(--grid) }
@@ -181,13 +194,14 @@ textarea { width: 100%; min-height: 120px; padding: 10px; border: 1px solid var(
   <a class="brand" href="#home">Margin Notes <small>economics · stats · finance</small></a>
   <nav class="main" id="nav">
     <a href="#home">Home</a><a href="#fundamentals">Fundamentals</a><a href="#review">Review</a>
-    <a href="#practice">Practice</a><a href="#course">Course</a><a href="#glossary">Glossary</a><a href="#progress">Progress</a>
+    <a href="#practice">Practice</a><a href="#course">Course</a><a href="#advanced">Advanced</a><a href="#glossary">Glossary</a><a href="#progress">Progress</a>
   </nav>
   <span class="sync" id="sync">loading…</span>
 </div></header>
 <main><div class="wrap" id="app"><div class="panel">Loading the course…</div></div></main>
 <div class="toast" id="toast" hidden></div>
 
+<script src="advanced-charts.js"></script>
 <script>
 "use strict";
 /* ======================================================================
@@ -208,8 +222,9 @@ const h = (tag, attrs = {}, ...kids) => {
   for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
   return el;
 };
-const today = () => new Date().toISOString().slice(0, 10);
-const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const today = () => isoDay(new Date());
+const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d); };
 function blankState() { return blankLike(); }
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
 
@@ -303,15 +318,14 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("focus", () => pullAndRefresh());
 
 /* Same rules as course/progress.py merge(): unions, newest card wins, max stats. */
-function blankLike() { return { read: {}, stats: {}, cards: {}, exams: [], fund: { passed: {}, finals: [], final_passed: false }, updated: 0 }; }
+function blankLike() { return { read: {}, stats: {}, cards: {}, exams: [], fund: { passed: {}, finals: [], final_passed: false }, adv: { passed: {}, finals: [], final_passed: false }, updated: 0 }; }
 function normaliseState(s) {
   const o = blankLike(); if (!s || typeof s !== "object") return o;
   o.read = { ...(s.read || {}) };
   for (const [k, v] of Object.entries(s.stats || {})) if (v && typeof v === "object") o.stats[k] = { right: v.right | 0, wrong: v.wrong | 0 };
   for (const [k, v] of Object.entries(s.cards || {})) if (v && typeof v === "object") o.cards[k] = { ...v };
   o.exams = [...(s.exams || [])];
-  const f = s.fund || {};
-  o.fund = { passed: { ...(f.passed || {}) }, finals: [...(f.finals || [])], final_passed: !!f.final_passed };
+  for (const part of ["fund", "adv"]) { const f = s[part] || {}; o[part] = { passed: { ...(f.passed || {}) }, finals: [...(f.finals || [])], final_passed: !!f.final_passed }; }
   o.updated = Number(s.updated) || 0;
   return o;
 }
@@ -328,6 +342,7 @@ function unionDates(a, b) {
   return Object.fromEntries(Object.entries(o).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)));
 }
 const sortObj = (o) => Object.fromEntries(Object.entries(o).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)));
+const mergePart = (a, b) => ({ passed: unionDates(a.passed, b.passed), finals: unionAttempts(a.finals, b.finals), final_passed: a.final_passed || b.final_passed });
 function mergeStates(a, b) {
   a = normaliseState(a); b = normaliseState(b);
   const cards = { ...a.cards };
@@ -337,7 +352,7 @@ function mergeStates(a, b) {
   return {
     read: unionDates(a.read, b.read), stats: sortObj(stats), cards: sortObj(cards),
     exams: unionAttempts(a.exams, b.exams),
-    fund: { passed: unionDates(a.fund.passed, b.fund.passed), finals: unionAttempts(a.fund.finals, b.fund.finals), final_passed: a.fund.final_passed || b.fund.final_passed },
+    fund: mergePart(a.fund, b.fund), adv: mergePart(a.adv, b.adv),
     updated: Math.max(a.updated, b.updated),
   };
 }
@@ -346,11 +361,14 @@ function mergeStates(a, b) {
 function indexData() {
   for (const u of S.D.fund) for (const l of u.lessons) { S.order.push(l.id); S.lessonIx[l.id] = { ...l, unit: u }; }
   for (const u of S.D.fund) S.unitIx[u.id] = u;
+  S.advIx = {}; for (const u of S.D.adv) for (const l of u.lessons) S.advIx[l.id] = { ...l, unit: u };
+  S.advOrder = Object.keys(S.advIx);
+  if (typeof ADV_WIDGETS === "object") Object.assign(WIDGETS, ADV_WIDGETS);
   S.gLessonIx = {}; for (const m of S.D.general) for (const l of m.lessons) S.gLessonIx[l.id] = { ...l, module: m };
   S.mcqById = {}; for (const q of S.D.questions) S.mcqById[q.id] = q;
-  S.fexById = {}; for (const l of Object.values(S.lessonIx)) for (const x of l.ex) S.fexById[x.id] = x;
+  S.fexById = {}; for (const l of [...Object.values(S.lessonIx), ...Object.values(S.advIx)]) for (const x of l.ex) S.fexById[x.id] = x;
   S.bankByTopic = {};
-  for (const sec of ["fund", "general"]) for (const g of S.D.bank[sec]) { if (!S.bankByTopic[g.topic]) S.bankByTopic[g.topic] = { ...g, sec }; }
+  for (const sec of ["fund", "general", "adv"]) for (const g of S.D.bank[sec]) { if (!S.bankByTopic[g.topic]) S.bankByTopic[g.topic] = { ...g, sec }; }
 }
 const fs = () => S.st.fund;
 const generalUnlocked = () => !!fs().final_passed;
@@ -358,6 +376,10 @@ const isPassed = (id) => !!fs().passed[id];
 const isUnlocked = (id) => { const i = S.order.indexOf(id); return i === 0 || (i > 0 && isPassed(S.order[i - 1])); };
 const nextLesson = () => S.order.find((id) => !isPassed(id));
 const doneCount = () => S.order.filter(isPassed).length;
+const advPassed = (id) => !!S.st.adv.passed[id];
+const advOpen = (id) => { const l = S.advIx[id].unit.lessons, i = l.findIndex((x) => x.id === id); return generalUnlocked() && (i === 0 || advPassed(id) || advPassed(l[i - 1].id)); };
+const advNext = () => S.advOrder.find((id) => !advPassed(id));
+const advDone = () => S.advOrder.filter(advPassed).length;
 const hid = (id) => id.replace(/\./g, "-");
 const unhid = (s) => s.replace(/-/g, ".");
 
@@ -516,7 +538,9 @@ class Plot {
   clamp(v) { return Math.max(this.o.y[0], Math.min(this.o.y[1], v)); }
   reset(o) {
     if (o) Object.assign(this.o, o);
+    const cid = this.cid || (this.cid = "clip" + (Plot.n = (Plot.n || 0) + 1));
     this.svg.replaceChildren(); const { x, y } = this.o, m = this.m, W = this.o.w, H = this.o.h;
+    const cp = sv("clipPath", { id: cid }); cp.append(sv("rect", { x: m.l, y: m.t - 2, width: W - m.l - m.r, height: H - m.t - m.b + 4 })); this.svg.append(cp);
     const xt = niceTicks(x[0], x[1], 6);
     const yt = this.o.logy ? (() => { const t = []; for (let p = Math.ceil(Math.log10(y[0])); p <= Math.log10(y[1]); p++) t.push(Math.pow(10, p)); return t; })() : niceTicks(y[0], y[1], 5);
     for (const v of xt) { this.svg.append(sv("line", { class: "gridl", x1: this.sx(v), x2: this.sx(v), y1: m.t, y2: H - m.b })); this.text(v, null, fmtTick(v), { anchor: "middle", dy: 16, raw: true, xv: v }); }
@@ -532,7 +556,8 @@ class Plot {
     const t = sv("text", { x: x + (opt.dx || 0), y: y + (opt.dy || 0), "text-anchor": opt.anchor || "start", class: opt.cls || "" });
     t.textContent = s; this.svg.append(t); return t;
   }
-  path(pts, cls) { const d = pts.filter((p) => isFinite(p[1])).map((p, k) => (k ? "L" : "M") + this.sx(p[0]).toFixed(1) + " " + this.sy(this.clamp(p[1])).toFixed(1)).join(""); if (d) this.svg.append(sv("path", { d, class: cls })); }
+  soft(v) { const [a, b] = this.o.y, s = this.o.logy ? 0 : 2 * (b - a); return Math.max(a - s, Math.min(b + s, v)); }   // keep numbers sane; the clip does the cutting
+  path(pts, cls) { const d = pts.filter((p) => isFinite(p[1])).map((p, k) => (k ? "L" : "M") + this.sx(p[0]).toFixed(1) + " " + this.sy(this.soft(p[1])).toFixed(1)).join(""); if (d) this.svg.append(sv("path", { d, class: cls, "clip-path": `url(#${this.cid})` })); }
   fn(f, cls, a = this.o.x[0], b = this.o.x[1], n = 120) { const pts = []; for (let k = 0; k <= n; k++) { const x = a + ((b - a) * k) / n; pts.push([x, f(x)]); } this.path(pts, cls); }
   poly(pts, cls) { if (pts.length < 3) return; this.svg.append(sv("polygon", { points: pts.map((p) => this.sx(p[0]).toFixed(1) + "," + this.sy(this.clamp(p[1])).toFixed(1)).join(" "), class: cls })); }
   dot(x, y, label, opt = {}) { if (!isFinite(x) || !isFinite(y)) return; this.svg.append(sv("circle", { cx: this.sx(x), cy: this.sy(this.clamp(y)), r: 5, class: "dot" })); if (label) this.text(x, this.clamp(y), label, { dx: 8, dy: -8, cls: "lab", ...opt }); }
@@ -888,6 +913,27 @@ function md(text) {
   el.querySelectorAll("table").forEach((t) => { const b = h("div", { class: "tablebox" }); t.replaceWith(b); b.append(t); });
   return el;
 }
+/* Advanced lessons contain LaTeX: $...$ and $$...$$ become MathML (KaTeX, loaded on first use). */
+let katexReady = null;
+function loadKatex() {
+  if (!katexReady) katexReady = new Promise((ok) => { const s = h("script", { src: "katex.min.js", onload: () => ok(true), onerror: () => { katexReady = null; ok(false); } }); document.head.append(s); });
+  return katexReady;
+}
+async function mdMath(text) {
+  const has = await loadKatex(), bits = [];
+  /* browsers don't break formulas over lines, so long ones are cut into pieces that can wrap */
+  const cut = (t, re) => { const out = []; let d = 0, from = 0; for (let i = 0; i < t.length; i++) { if (t[i] === "{") d++; else if (t[i] === "}") d--; else if (!d && !/\\left/.test(t)) { const m = t.slice(i).match(re); if (m && i > from) { out.push(t.slice(from, i)); from = i; i += m[0].length - 1; } } } out.push(t.slice(from)); return out; };
+  const tex = (t, block) => {
+    const parts = block ? cut(t, /^(\\qquad|\\quad\\(Rightarrow|Longleftrightarrow)\\quad|\\quad(?![a-zA-Z]))/).map((x) => x.replace(/^\\q?quad/, "")) : t.length > 26 ? cut(t, /^=/).map((x, k) => (k ? "{}" + x : x)) : [t];
+    if (parts.length > 1) { const from = bits.length; parts.forEach((x) => tex1(x, block)); const html = bits.splice(from).map((x) => x.replace(/^<div class="eq">|<\/div>$/g, "")); bits.push(block ? `<div class="eq">${html.join(" ")}</div>` : html.join("<wbr>")); return "\u0001" + (bits.length - 1) + "\u0002"; }
+    return tex1(t, block);
+  };
+  const tex1 = (t, block) => { let m; try { m = has ? katex.renderToString(t, { output: "mathml", displayMode: block, throwOnError: true }) : null; } catch (e) { m = null; } bits.push(block ? `<div class="eq">${m || "<code>" + esc(t) + "</code>"}</div>` : m || "<code>" + esc(t) + "</code>"); return "\u0001" + (bits.length - 1) + "\u0002"; };
+  const src = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => "\n\n" + tex(t, true) + "\n\n").replace(/\$([^$\n]+?)\$/g, (_, t) => tex(t, false));
+  const el = md(src);
+  el.innerHTML = el.innerHTML.replace(/<p>\u0001(\d+)\u0002<\/p>/g, (_, i) => bits[+i]).replace(/\u0001(\d+)\u0002/g, (_, i) => bits[+i]);
+  return el;
+}
 function setNav(route) { document.querySelectorAll("#nav a").forEach((a) => { if (a.getAttribute("href") === "#" + route) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
 function view(...kids) { const app = $("#app"); app.replaceChildren(...kids); window.scrollTo(0, 0); }
 function dueCards() {
@@ -895,7 +941,7 @@ function dueCards() {
   return Object.entries(S.st.cards).filter(([id, c]) => c.due <= t && c.box < 5 && resolveCard(id)).map(([id]) => id);
 }
 function resolveCard(id) {
-  if (S.fexById[id]) { const x = S.fexById[id]; return itemFromFex(x, id.split("-")[0]); }
+  if (S.fexById[id] && (id[0] === "F" || generalUnlocked())) { const x = S.fexById[id]; return itemFromFex(x, id.split("-")[0]); }
   if (generalUnlocked() && S.mcqById[id]) return itemFromMcq(S.mcqById[id]);
   if (id.startsWith("gen:")) { const g = S.bankByTopic[id.slice(4)]; if (g && (g.sec === "fund" || generalUnlocked())) return itemFromBank(g); }
   return null;
@@ -903,8 +949,9 @@ function resolveCard(id) {
 function lockedPanel() {
   const nxt = nextLesson();
   return h("div", { class: "panel lock" }, h("span", { class: "eyebrow", text: "Locked" }), h("h2", { text: "Finish Fundamentals first" }),
-    h("p", { class: "muted", text: `The general course opens after you pass the Fundamentals final with at least ${S.D.config.finalPass}/30. You have passed ${doneCount()} of ${S.order.length} lessons.` }),
-    nxt ? h("a", { class: "btn primary", href: "#lesson-" + hid(nxt), text: `Continue: ${nxt} ${S.lessonIx[nxt].title}` }) : h("a", { class: "btn primary", href: "#final", text: "Take the Fundamentals final" }));
+    h("p", { class: "muted", text: `The general course and Advanced open after you pass the Fundamentals final with at least ${S.D.config.finalPass}/30. You have passed ${doneCount()} of ${S.order.length} lessons.` }),
+    nxt ? h("a", { class: "btn primary", href: "#lesson-" + hid(nxt), text: `Continue: ${nxt} ${S.lessonIx[nxt].title}` }) : h("a", { class: "btn primary", href: "#final", text: "Take the Fundamentals final" }),
+    nxt ? h("a", { href: "#challenge", text: "Already know this? Test out of a unit" }) : null);
 }
 
 function viewHome() {
@@ -922,11 +969,15 @@ function viewHome() {
         h("div", { class: "row" }, h("span", { class: "stat", text: String(due) }), h("span", { class: "muted", text: due === 1 ? "item due today" : "items due today" })),
         h("a", { class: "btn big" + (due ? " primary" : ""), href: "#review", text: due ? "Review now (about 5 minutes)" : "Quick drill on what you've learned" }),
         h("span", { class: "muted", text: "Missed items come back after 0, 1, 3, 7 and 16 days. Made for a phone." }))),
+    planCard(),
     h("section", { class: "panel" }, h("div", { class: "row", style: "justify-content:space-between" }, h("h2", { text: "Units" }), h("a", { href: "#fundamentals", text: "All units →" })),
       h("div", { style: "height:12px" }), unitGrid()),
     h("section", { class: "panel row", style: "justify-content:space-between" },
       h("div", {}, h("h2", { text: "General course" }), h("span", { class: "muted", text: "Microeconomics · Game theory & auctions · Accounting & finance · Macroeconomics — 30 lessons." })),
-      generalUnlocked() ? h("a", { class: "btn primary", href: "#course", text: "Open" }) : h("span", { class: "chip", text: "🔒 after the Fundamentals final" })));
+      generalUnlocked() ? h("a", { class: "btn primary", href: "#course", text: "Open" }) : h("span", { class: "chip", text: "🔒 after the Fundamentals final" })),
+    h("section", { class: "panel row", style: "justify-content:space-between" },
+      h("div", {}, h("h2", { text: "Advanced" }), h("span", { class: "muted", text: `Pricing · Strategy · Auctions · Causal inference · Risk and value · Growth — ${advDone()}/${S.advOrder.length} lessons passed.` })),
+      h("a", { class: "btn" + (generalUnlocked() ? " primary" : ""), href: "#advanced", text: generalUnlocked() ? "Open" : "Look inside" })));
 }
 function unitGrid() {
   return h("div", { class: "units" }, ...S.D.fund.map((u) => {
@@ -939,10 +990,11 @@ function unitGrid() {
 }
 function viewFundamentals() { view(h("section", { class: "panel" }, h("span", { class: "eyebrow", text: "Start here" }), h("h1", { text: "Fundamentals" }),
   h("p", { class: "muted", text: "200 micro-lessons from high-school level to first-year university: statistics, economic reasoning, accounting and finance. Lessons open in order; the final exam unlocks the general course." }),
-  h("div", { class: "row" }, h("a", { class: "btn primary", href: nextLesson() ? "#lesson-" + hid(nextLesson()) : "#final", text: nextLesson() ? "Continue" : "Final exam" }), h("a", { class: "btn", href: "#final", text: "Final exam" }))), h("section", {}, unitGrid())); }
+  h("div", { class: "row" }, h("a", { class: "btn primary", href: nextLesson() ? "#lesson-" + hid(nextLesson()) : "#final", text: nextLesson() ? "Continue" : "Final exam" }), h("a", { class: "btn", href: "#final", text: "Final exam" }), nextLesson() ? h("a", { class: "btn", href: "#challenge", text: `Test out of ${S.lessonIx[nextLesson()].unit.id}` }) : null)), h("section", {}, unitGrid())); }
 function viewUnit(uid) {
   const u = S.unitIx[uid]; if (!u) return viewHome();
   view(h("section", { class: "panel read" }, h("span", { class: "eyebrow", text: `${u.id} · ${u.track}` }), h("h1", { text: u.title }), h("div", { style: "height:10px" }),
+    nextLesson() && S.lessonIx[nextLesson()].unit.id === uid ? h("a", { href: "#challenge", text: `Already know this? Test out of ${uid}` }) : null,
     h("ul", { class: "lessons" }, ...u.lessons.map((l) => h("li", {}, isUnlocked(l.id)
       ? h("a", { href: "#lesson-" + hid(l.id) }, h("span", { class: "id", text: l.id }), h("span", { style: "flex:1", text: l.title }), isPassed(l.id) ? h("span", { class: "chip ok", text: "passed" }) : h("span", { class: "chip open", text: "open" }))
       : h("span", {}, h("span", { class: "id", text: l.id }), h("span", { style: "flex:1", text: l.title }), h("span", { class: "chip", text: "🔒" })))))));
@@ -975,23 +1027,122 @@ function viewLesson(id) {
     h("div", { class: "row", style: "justify-content:space-between" }, prev ? h("a", { class: "btn", href: "#lesson-" + hid(prev), text: `← ${prev}` }) : h("span"), nx && isUnlocked(nx) ? h("a", { class: "btn", href: "#lesson-" + hid(nx), text: `${nx} →` }) : h("span"))));
 }
 
+/* ---------- test out of a unit (same rule as `f challenge` in the terminal) ---------- */
+function unitPool(uid) { return [...S.D.fund.find((u) => u.id === uid).lessons.flatMap((l) => l.ex.map((x) => () => itemFromFex(x, l.id))), ...S.D.bank.fund.filter((g) => g.lesson.split(".")[0] === uid).map((g) => () => itemFromBank(g))]; }
+function viewChallenge() {
+  const nxt = nextLesson(), cfg = S.D.config; if (!nxt) return viewFinal();
+  const u = S.lessonIx[nxt].unit, host = h("div", { class: "read" });
+  view(h("section", { class: "panel read", style: "display:grid;gap:10px" }, h("span", { class: "eyebrow", text: `${u.id} · ${u.title}` }), h("h1", { text: "Test out of this unit" }),
+    h("p", { text: `${cfg.challengeQuestions} questions from the whole unit, one attempt each, no hints. With ${cfg.challengePass} right, every lesson in ${u.id} counts as passed and the next unit opens. If not, nothing is lost: carry on with the lessons.` }),
+    h("button", { class: "btn primary big", text: "Start", onclick: (e) => { e.target.hidden = true;
+      runSession(host, shuffle(unitPool(u.id)).slice(0, cfg.challengeQuestions).map((f) => f()), { title: `Test out ${u.id}`, attempts: 1, hints: false, onDone: (r, n, box) => {
+        const ok = r >= cfg.challengePass; if (ok) { for (const l of u.lessons) if (!isPassed(l.id)) fs().passed[l.id] = today(); Store.save(); }
+        const nn = nextLesson(); box.replaceChildren(h("div", { class: "result" }, h("span", { class: "big", text: `${r}/${n}` }), h("b", { text: ok ? `${u.id} done.` : `You need ${cfg.challengePass}. The lessons cover exactly what you missed.` }),
+          h("div", { class: "row", style: "justify-content:center" }, ok ? h("a", { class: "btn primary", href: nn ? "#unit-" + S.lessonIx[nn].unit.id : "#final", text: nn ? `Next unit: ${S.lessonIx[nn].unit.id}` : "Take the Fundamentals final" }) : h("a", { class: "btn primary", href: "#lesson-" + hid(nxt), text: `Continue with ${nxt}` }))));
+      } }); } })), host);
+}
+
+/* ---------- study plan ---------- */
+const parseDay = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const daysTo = (s) => Math.round((parseDay(s) - parseDay(today())) / 864e5);
+const shortDay = (s) => parseDay(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+function planPairs(it) {
+  if (it === "final") return [[ "Fundamentals final", "#final", fs().final_passed ]];
+  if (it === "exam") return [[ "Advanced exam", "#aexam", S.st.adv.final_passed ]];
+  if (it === "core") return S.D.plan.core.map((id) => [id, "#glesson-" + hid(id), !!S.st.read[id]]);
+  if (it[0] === "F") return S.unitIx[it].lessons.map((l) => [l.id, "#lesson-" + hid(l.id), isPassed(l.id)]);
+  return S.advOrder.filter((id) => id === it || id.split(".")[0] === it).map((id) => [id, "#alesson-" + hid(id), advPassed(id)]);
+}
+const planWeeks = () => { const t = today(), cur = S.D.plan.weeks.find((w) => w.end >= t); return S.D.plan.weeks.map((w) => { const pairs = w.items.flatMap(planPairs), done = pairs.filter((x) => x[2]).length; return { ...w, done, total: pairs.length, next: pairs.find((x) => !x[2]), now: w === cur, late: w.end < t && done < pairs.length }; }); };
+function planCard() {
+  const W = planWeeks(), left = daysTo(S.D.plan.goal), w = W.find((x) => x.done < x.total);
+  return h("section", { class: "panel row", style: "justify-content:space-between" },
+    h("div", {}, h("h2", { text: left > 0 ? `${left} days to 18 February` : "The arena is open" }),
+      h("span", { class: "muted", text: w ? `${w.title}: ${w.done} of ${w.total} done${w.late ? ", behind plan" : ""}. Due ${shortDay(w.end)}.` : "Everything in the plan is done." })),
+    h("a", { class: "btn", href: "#plan", text: "Study plan" }));
+}
+function viewPlan() {
+  const left = daysTo(S.D.plan.goal);
+  const chip = (it) => { const p = planPairs(it), d = p.filter((x) => x[2]).length, one = p.length === 1;
+    const [label, href] = it === "core" ? ["15 core lessons of the general course", "#course"] : it[0] === "F" ? [`${it} ${S.unitIx[it].title}`, "#unit-" + it] : /^A\d$/.test(it) ? [`${it} ${S.D.adv.find((u) => u.id === it).title}`, "#amodule-" + it] : S.advIx[it] ? [`${it} ${S.advIx[it].title}`, p[0][1]] : [p[0][0], p[0][1]];
+    return h("a", { class: "chip" + (d === p.length ? " ok" : d ? " open" : ""), href, text: label.replace("15", String(S.D.plan.core.length)) + (one ? (d ? " ✓" : "") : ` ${d}/${p.length}`), style: "white-space:normal" }); };
+  view(h("section", { class: "panel read", style: "display:grid;gap:6px" }, h("h1", { text: left > 0 ? `${left} days to 18 February 2027` : "18 February has arrived" }),
+    h("p", { class: "muted", text: "That's when the pricing arena opens. The plan assumes about 5 hours a week. Fundamentals has 200 lessons, so it only fits if you test out of the units you already know from school." }),
+    h("div", {}, ...planWeeks().map((w) => h("div", { class: "week" + (w.now ? " now" : "") }, h("div", { class: "when", text: "by " + shortDay(w.end) }),
+      h("div", {}, h("div", { class: "row", style: "justify-content:space-between" }, h("b", { text: w.title }), h("span", { class: "chip" + (w.done === w.total ? " ok" : ""), text: w.done === w.total ? "done" : `${w.done}/${w.total}${w.late ? " · behind" : ""}` })), h("div", { class: "chips" }, ...w.items.map(chip))))))));
+}
+
+/* ---------- advanced ---------- */
+function advLessonList(u) {
+  return h("ul", { class: "lessons" }, ...u.lessons.map((l) => h("li", {}, (([tag, a, chip]) => h(tag, a, h("span", { class: "id", text: l.id }), h("span", { style: "flex:1;border:0;padding:0;color:inherit", text: l.title }), chip))(
+    advOpen(l.id) ? ["a", { href: "#alesson-" + hid(l.id) }, h("b", { class: "chip " + (advPassed(l.id) ? "ok" : "open"), text: advPassed(l.id) ? "passed" : "open" })] : ["span", {}, h("b", { class: "chip", text: "🔒" })]))));
+}
+function viewAdvanced() {
+  const nxt = advNext(), open = generalUnlocked();
+  view(h("section", { class: "panel", style: "display:grid;gap:10px" }, h("h1", { text: "Advanced" }),
+    h("p", { class: "muted", style: "max-width:70ch;margin:0", text: "The few ideas that explain the most: optimisation, pricing, strategy, auctions, causal inference and valuation. Each lesson derives its result, works an example and ends with hard questions. Start with A0, the only maths you need; after that take the modules in any order." }),
+    h("div", { class: "row" }, h("b", { class: "num", text: `${advDone()}/${S.advOrder.length}` }), "lessons passed",
+      open ? h("a", { class: "btn primary", href: nxt ? "#alesson-" + hid(nxt) : "#aexam", text: nxt ? `Continue: ${nxt}` : "Advanced exam" }) : null, h("a", { class: "btn", href: "#plan", text: "Study plan" }))),
+    open ? null : lockedPanel(),
+    ...S.D.adv.map((u) => h("section", { class: "panel" }, h("span", { class: "eyebrow", text: `${u.id} · ${u.track}` }), h("h2", { text: u.title }), advLessonList(u))));
+}
+function viewModule(uid) { const u = S.D.adv.find((x) => x.id === uid); if (!u) return viewAdvanced(); view(h("section", { class: "panel read" }, h("a", { href: "#advanced", class: "eyebrow", text: "Advanced · " + u.track }), h("h1", { text: `${u.id} ${u.title}` }), advLessonList(u)), generalUnlocked() ? "" : h("div", { class: "read" }, lockedPanel())); }
+const needLink = (id) => { const [ix, pre, done] = id[0] === "F" ? [S.lessonIx, "#lesson-", isPassed(id)] : id[0] === "A" ? [S.advIx, "#alesson-", advPassed(id)] : [S.gLessonIx, "#glesson-", !!S.st.read[id]]; return h("a", { class: "chip" + (done ? " ok" : ""), href: pre + hid(id), title: ix[id].title, text: `${id} ${ix[id].title}`, style: "white-space:normal" }); };
+async function viewALesson(id) {
+  const l = S.advIx[id]; if (!l) return viewAdvanced();
+  if (!generalUnlocked()) return view(h("div", { class: "read" }, lockedPanel()));
+  if (!advOpen(id)) { const n = l.unit.lessons.find((x) => !advPassed(x.id)).id; return view(h("div", { class: "panel lock read" }, h("h2", { text: `🔒 ${id} is locked` }), h("p", { class: "muted", text: "Lessons open in order inside each module." }), h("a", { class: "btn primary", href: "#alesson-" + hid(n), text: `Go to ${n} ${S.advIx[n].title}` }))); }
+  const here = location.hash, body = await mdMath(l.body); if (location.hash !== here) return;
+  const i = S.advOrder.indexOf(id), prev = S.advOrder[i - 1], nx = S.advOrder[i + 1], checkHost = h("div", {});
+  const startBtn = h("button", { class: "btn primary big", text: advPassed(id) ? "Retake the mastery check" : `Take the mastery check (${l.ex.length} questions)`, onclick: startCheck });
+  function startCheck() {
+    startBtn.hidden = true;
+    runSession(checkHost, shuffle(l.ex.map((x) => itemFromFex(x, id))), { title: `Mastery check ${id}`, onDone: (right, n, box) => {
+      const need = Math.ceil(S.D.config.passShare * n), ok = right >= need; if (ok && !advPassed(id)) { S.st.adv.passed[id] = today(); Store.save(); }
+      const nn = (l.unit.lessons.find((x) => !advPassed(x.id)) || {}).id || advNext(); box.replaceChildren(h("div", { class: "result" }, h("span", { class: "big", text: `${right}/${n}` }), h("b", { text: ok ? `${id} passed.` : `Need ${need} of ${n}. Re-read the derivation and try again.` }),
+        h("div", { class: "row", style: "justify-content:center" }, ok ? h("a", { class: "btn primary", href: nn ? "#alesson-" + hid(nn) : "#aexam", text: nn ? `Next: ${nn} ${S.advIx[nn].title}` : "Take the advanced exam" }) : null, h("button", { class: "btn", text: "Retake", onclick: startCheck }))));
+    } });
+    checkHost.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  S.st.read[id] = S.st.read[id] || today(); Store.save();
+  view(h("article", { class: "read", style: "display:grid;gap:16px" },
+    h("div", { style: "display:grid;gap:8px" }, h("a", { href: "#amodule-" + l.unit.id, class: "eyebrow", text: `${l.unit.id} · ${l.unit.title}` }), h("h1", { text: `${id} ${l.title}` }),
+      h("div", { class: "chips" }, h("span", { class: "muted", text: "Builds on" }), ...l.needs.map(needLink))),
+    body, ...l.widgets.map(mountWidget).filter(Boolean), checkHost, startBtn,
+    h("div", { class: "row", style: "justify-content:space-between" }, prev ? h("a", { class: "btn", href: "#alesson-" + hid(prev), text: `← ${prev}` }) : h("span"), nx && advOpen(nx) ? h("a", { class: "btn", href: "#alesson-" + hid(nx), text: `${nx} →` }) : h("span"))));
+}
+function viewAExam() {
+  const cfg = S.D.config; if (!generalUnlocked()) return view(h("div", { class: "read" }, lockedPanel()));
+  if (advNext()) return view(h("section", { class: "panel read lock" }, h("h1", { text: "Advanced exam" }), h("p", { class: "muted", text: `Opens when all ${S.advOrder.length} advanced lessons are passed. You have ${advDone()}.` }), h("a", { class: "btn primary", href: "#alesson-" + hid(advNext()), text: "Continue lessons" })));
+  const host = h("div", { class: "read" }), past = S.st.adv.finals;
+  view(h("section", { class: "panel read", style: "display:grid;gap:10px" }, h("h1", { text: "Advanced exam" }), h("p", { text: `${cfg.examQuestions} questions from every module, ${cfg.examMinutes} minutes, graded out of 30, pass at ${cfg.examPass}. One attempt per answer, no hints. Keep paper and a calculator beside you.` }),
+    h("button", { class: "btn primary big", text: "Start the clock", onclick: (e) => { e.target.hidden = true;
+      const pools = {}; for (const u of S.D.adv) pools[u.id] = u.lessons.flatMap((l) => l.ex.map((x) => () => itemFromFex(x, l.id))); for (const g of S.D.bank.adv) pools[g.lesson.split(".")[0]].push(() => itemFromBank(g));
+      const ids = shuffle(Object.keys(pools)), items = Array.from({ length: cfg.examQuestions }, (_, k) => { const p = pools[ids[k % ids.length]]; return p.splice(Math.floor(Math.random() * p.length), 1)[0](); });
+      runSession(host, shuffle(items), { title: "Advanced exam", attempts: 1, hints: false, deadline: Date.now() + cfg.examMinutes * 60000, onDone: (r, n, box, timeUp) => { const g = (30 * r) / n, ok = g >= cfg.examPass; S.st.adv.finals.push({ date: today(), right: r, total: n, grade: Math.round(g * 10) / 10 }); if (ok) S.st.adv.final_passed = true; Store.save();
+        box.replaceChildren(h("div", { class: "result" }, h("span", { class: "big", text: r === n ? "30 e lode" : `${f2(g, 0)}/30` }), h("b", { text: (timeUp ? "Time's up. " : "") + (ok ? "Passed." : "Not passed yet.") }), h("a", { class: "btn primary", href: ok ? "#plan" : "#review", text: ok ? "Back to the plan" : "Go to review" }))); } }); } }),
+    past.length ? h("span", { class: "muted", text: "Previous attempts: " + past.map((x) => `${x.date} ${f2(x.grade, 0)}/30`).join(", ") }) : null), host);
+}
+
 function viewPractice() {
   const passedUnits = S.D.fund.filter((u) => isUnlocked(u.lessons[0].id));
   const sel = h("select", { id: "practice-scope", class: "search" },
     h("option", { value: "all", text: "Everything unlocked" }), ...passedUnits.map((u) => h("option", { value: u.id, text: `${u.id} · ${u.title}` })),
-    ...(generalUnlocked() ? S.D.general.map((m) => h("option", { value: m.id, text: `${m.id} · ${m.title} (general course)` })) : []));
+    ...(generalUnlocked() ? S.D.general.map((m) => h("option", { value: m.id, text: `${m.id} · ${m.title} (general course)` })) : []),
+    ...S.D.adv.filter((u) => advOpen(u.lessons[0].id)).map((u) => h("option", { value: u.id, text: `${u.id} · ${u.title} (advanced)` })));
   const host = h("div", {});
   const go = h("button", { class: "btn primary", text: "Start 10 exercises", onclick: () => {
     const scope = sel.value;
     let pool = S.D.bank.fund.filter((g) => isUnlocked(g.lesson) || isPassed(g.lesson));
     if (scope.startsWith("F")) pool = pool.filter((g) => g.lesson.split(".")[0] === scope);
     else if (scope.startsWith("M")) pool = S.D.bank.general.filter((g) => g.lesson.split(".")[0] === scope.slice(1));
-    else if (generalUnlocked()) pool = pool.concat(S.D.bank.general);
+    else if (scope.startsWith("A")) pool = S.D.bank.adv.filter((g) => g.lesson.split(".")[0] === scope && advOpen(g.lesson));
+    else if (generalUnlocked()) pool = pool.concat(S.D.bank.general, S.D.bank.adv.filter((g) => advPassed(g.lesson)));
     if (!pool.length) return host.replaceChildren(h("div", { class: "panel muted", text: "Nothing unlocked here yet — practice opens with each lesson." }));
     const items = Array.from({ length: 10 }, () => itemFromBank(pool[Math.floor(Math.random() * pool.length)]));
     runSession(host, items, { title: "Practice", onDone: (r, n, box) => box.replaceChildren(h("div", { class: "result" }, h("span", { class: "big", text: `${r}/${n}` }), h("button", { class: "btn primary", text: "Another 10", onclick: () => go.click() }))) });
   } });
-  view(h("section", { class: "panel read", style: "display:grid;gap:12px" }, h("h1", { text: "Practice" }), h("p", { class: "muted", text: `Fresh numeric exercises with hints, worked solutions and diagnosis of typical mistakes — drawn from ${S.D.bank.fund.length + S.D.bank.general.length} exercise types.` }), sel, go), h("div", { class: "read" }, host));
+  view(h("section", { class: "panel read", style: "display:grid;gap:12px" }, h("h1", { text: "Practice" }), h("p", { class: "muted", text: `Fresh numeric exercises with hints, worked solutions and diagnosis of typical mistakes — drawn from ${S.D.bank.fund.length + S.D.bank.general.length + S.D.bank.adv.length} exercise types.` }), sel, go), h("div", { class: "read" }, host));
 }
 
 function viewReview() {
@@ -1014,7 +1165,7 @@ function viewFinal() {
   if (nextLesson()) return view(h("section", { class: "panel read lock" }, h("h1", { text: "Fundamentals final" }), h("p", { class: "muted", text: `Opens when all ${S.order.length} lessons are passed. You have ${doneCount()}.` }), h("a", { class: "btn primary", href: "#lesson-" + hid(nextLesson()), text: "Continue lessons" })));
   const host = h("div", { class: "read" });
   view(h("section", { class: "panel read", style: "display:grid;gap:10px" }, h("h1", { text: "Fundamentals final" }),
-    h("p", { text: `${cfg.finalQuestions} questions from every unit, ${cfg.finalMinutes} minutes, graded out of 30. ${cfg.finalPass} or more unlocks the general course. One attempt per numeric answer, no hints.` }),
+    h("p", { text: `${cfg.finalQuestions} questions from every unit, ${cfg.finalMinutes} minutes, graded out of 30. ${cfg.finalPass} or more unlocks the general course and Advanced. One attempt per numeric answer, no hints.` }),
     h("button", { class: "btn primary big", text: "Start the clock", onclick: (e) => { e.target.hidden = true; startFinal(host); } }),
     fs().finals.length ? h("span", { class: "muted", text: "Previous attempts: " + fs().finals.map((x) => `${x.date} ${f2(x.grade, 0)}/30`).join(", ") }) : null), host);
 }
@@ -1087,6 +1238,7 @@ function viewProgress() {
   view(h("section", { class: "grid2" },
     h("div", { class: "panel", style: "display:grid;gap:8px" }, h("h2", { text: "Progress" }),
       h("div", {}, `Fundamentals: `, h("b", { class: "num", text: `${doneCount()}/${S.order.length}` }), " lessons passed"),
+      h("div", {}, `Advanced: `, h("b", { class: "num", text: `${advDone()}/${S.advOrder.length}` }), " lessons passed"),
       h("div", {}, `Answers: `, h("b", { class: "num", text: `${right + wrong}` }), ` (${right + wrong ? Math.round((100 * right) / (right + wrong)) : 0}% correct)`),
       h("div", {}, "Review boxes (1 shaky … 5 mastered): ", h("b", { class: "num", text: boxes.join(" · ") })),
       weak.length ? h("div", {}, "Weakest lessons: ", h("b", { text: weak.map(([id, a]) => `${id} (${Math.round(a * 100)}%)`).join(", ") })) : null,
@@ -1132,11 +1284,13 @@ function syncPanel() {
 /* ---------- router ---------- */
 function route() {
   const r = location.hash.slice(1) || "home";
-  setNav(r.startsWith("lesson-") || r.startsWith("unit-") ? "fundamentals" : r.startsWith("glesson-") || ["quiz", "exam", "map"].includes(r) ? "course" : r);
+  setNav(r.startsWith("lesson-") || r.startsWith("unit-") ? "fundamentals" : r.startsWith("glesson-") || ["quiz", "exam", "map"].includes(r) ? "course" : /^(alesson-|amodule-|aexam)/.test(r) ? "advanced" : ["challenge", "final"].includes(r) ? "fundamentals" : r);
   if (r.startsWith("lesson-")) return viewLesson(unhid(r.slice(7)));
+  if (r.startsWith("alesson-")) return viewALesson(unhid(r.slice(8)));
+  if (r.startsWith("amodule-")) return viewModule(r.slice(8));
   if (r.startsWith("unit-")) return viewUnit(r.slice(5));
   if (r.startsWith("glesson-")) return viewGLesson(unhid(r.slice(8)));
-  ({ home: viewHome, fundamentals: viewFundamentals, practice: viewPractice, review: viewReview, final: viewFinal, course: viewCourse, quiz: viewQuiz, exam: viewExam, glossary: viewGlossary, map: viewMap, progress: viewProgress }[r] || viewHome)();
+  ({ home: viewHome, fundamentals: viewFundamentals, practice: viewPractice, review: viewReview, final: viewFinal, course: viewCourse, quiz: viewQuiz, exam: viewExam, glossary: viewGlossary, map: viewMap, progress: viewProgress, advanced: viewAdvanced, aexam: viewAExam, plan: viewPlan, challenge: viewChallenge }[r] || viewHome)();
 }
 window.addEventListener("hashchange", route);
 

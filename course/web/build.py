@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import random
+import shutil
 import sys
 from pathlib import Path
 
@@ -19,7 +20,10 @@ WEB = Path(__file__).resolve().parent
 COURSE = WEB.parent
 sys.path.insert(0, str(COURSE))
 
+import advanced as A  # noqa: E402
 import fundamentals as F  # noqa: E402
+import plan as P  # noqa: E402
+from agenerators import AGENERATORS  # noqa: E402
 from fgenerators import FGENERATORS  # noqa: E402
 from generators import GENERATORS  # noqa: E402
 from glossary import GLOSSARY  # noqa: E402
@@ -77,9 +81,9 @@ def bank(generators, seed: int) -> list[dict]:
     return out
 
 
-def fund_export() -> list[dict]:
+def units_export(source) -> list[dict]:
     units = []
-    for u in F.units():
+    for u in source:
         lessons = []
         for lesson in u.lessons:
             exs = []
@@ -93,7 +97,8 @@ def fund_export() -> list[dict]:
                                traps={str(k): v for k, v in fx.traps.items()})
                 exs.append(rec)
             lessons.append({"id": lesson.id, "title": lesson.title, "body": lesson.body,
-                            "widgets": WIDGETS.get(lesson.id, []), "ex": exs})
+                            "widgets": [lesson.meta["widget"]] if lesson.meta.get("widget") else WIDGETS.get(lesson.id, []),
+                            **({"needs": A.needs(lesson)} if A.needs(lesson) else {}), "ex": exs})
         units.append({"id": u.id, "title": u.title, "track": u.track, "lessons": lessons})
     return units
 
@@ -117,28 +122,35 @@ def main() -> None:
     data = {
         "config": {"passShare": F.PASS_SHARE, "finalQuestions": F.FINAL_QUESTIONS,
                    "finalMinutes": F.FINAL_MINUTES, "finalPass": F.FINAL_PASS,
+                   "challengeQuestions": F.CHALLENGE_QUESTIONS, "challengePass": F.CHALLENGE_PASS,
+                   "examQuestions": A.EXAM_QUESTIONS, "examMinutes": A.EXAM_MINUTES, "examPass": A.EXAM_PASS,
                    "leitnerDays": {"1": 0, "2": 1, "3": 3, "4": 7, "5": 16}},
-        "fund": fund_export(),
+        "fund": units_export(F.units()),
+        "adv": units_export(A.units()),
+        "plan": P.export(A.core_general()),
         "general": general_export(),
         "questions": [{**q, "traps": {str(k): v for k, v in q.get("traps", {}).items()}} for q in QUESTIONS],
-        "bank": {"fund": bank(FGENERATORS, 11), "general": bank(GENERATORS, 22)},
+        "bank": {"fund": bank(FGENERATORS, 11), "general": bank(GENERATORS, 22), "adv": bank(AGENERATORS, 33)},
         "glossary": GLOSSARY,
         "map": SIM_MAP,
     }
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     (dist / "data.json").write_text(text, encoding="utf-8")
+    shutil.copy(WEB / "advanced-charts.js", dist)
+    shutil.copy(WEB / "vendor" / "katex-0.16.11.min.js", dist / "katex.min.js")
     skeleton = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
                 '<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}'
                 'body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>')
     (dist / "index.html").write_text(skeleton + (WEB / "app.html").read_text(encoding="utf-8") + "</body></html>",
                                      encoding="utf-8")
-    n_bank = sum(len(g["items"]) for g in data["bank"]["fund"] + data["bank"]["general"])
+    n_bank = sum(len(g["items"]) for g in [x for sec in data["bank"].values() for x in sec])
     n_ex = sum(len(x["ex"]) for u in data["fund"] for x in u["lessons"])
     print(f"wrote {dist / 'data.json'} ({len(text) / 1e6:.2f} MB): "
           f"{sum(len(u['lessons']) for u in data['fund'])} fundamentals lessons, {n_ex} mastery exercises, "
-          f"{sum(len(m['lessons']) for m in data['general'])} general lessons, {len(QUESTIONS)} questions, "
-          f"{n_bank} practice exercises from {len(FGENERATORS) + len(GENERATORS)} generators")
+          f"{sum(len(m['lessons']) for m in data['general'])} general lessons, "
+          f"{sum(len(u['lessons']) for u in data['adv'])} advanced lessons, {len(QUESTIONS)} questions, "
+          f"{n_bank} practice exercises from {len(FGENERATORS) + len(GENERATORS) + len(AGENERATORS)} generators")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,11 @@
 # Markets, Economics & Finance — crash course
 
-A terminal trainer in two sections. **Fundamentals** (200 micro-lessons, done
+A course in three sections, for the terminal and the browser. **Fundamentals** (200 micro-lessons, done
 first) builds the statistics, economic reasoning and accounting/finance basics.
 The **general course** (4 modules, 30 lessons, about 20,000 words) then covers
-roughly the economics and finance content of a first university semester. You get unlimited auto-checked exercises,
+roughly the economics and finance content of a first university semester.
+**Advanced** (38 dense lessons) goes deep on the few ideas that explain the most.
+You get unlimited auto-checked exercises,
 concept quizzes, timed exams graded out of 30, spaced repetition and a glossary.
 
 It sits next to the practice arena (`arena/`), and its **mechanics map** shows
@@ -11,6 +13,53 @@ where each concept appears in the DME simulator. The map states facts only:
 what the mechanic is and where it is defined. It never says what an agent should
 do. The lessons teach general theory with textbook examples (bakeries, oil,
 bonds, used cars), not strategy for your agent.
+
+## The plan: ready by 18 February 2027
+
+The practice arena opens by itself on **18 February 2027**. Until then this
+course is the main thing. The plan has eight weeks at about 5 hours a week:
+
+```bash
+course/run.sh plan
+```
+
+It is also the **Study plan** page in the browser. Fundamentals has 200 lessons,
+which doesn't fit in three weeks if you do every one. So **test out** of the units
+you already know: 10 questions from the whole unit, one attempt each, no hints,
+and 8 right passes every lesson in it.
+
+```bash
+course/run.sh f challenge
+```
+
+## Advanced: the ideas that explain the most
+
+38 lessons in 7 modules. Each has a derivation, a worked example, an interactive
+chart (browser) and at least 5 hard questions. The answers to all numeric
+questions are recomputed from a formula by the selftest.
+
+| module | lessons | topic |
+| --- | --- | --- |
+| A0 | 8 | Maths toolkit: derivatives, logs, optimisation, Lagrangians, envelope theorem, integrals, matrices |
+| A1 | 6 | Optimal decisions and pricing: demand, cost, markups, several products, screening, fixed capacity |
+| A2 | 6 | Strategy and information: best responses, commitment, repeated games, signalling, incentives, bargaining |
+| A3 | 4 | Auctions and market design: bids derived, reserves, winner's curse, VCG and matching |
+| A4 | 7 | Causal inference: omitted variables, standard errors, experiments, IV, diff-in-diff, discontinuities, prediction |
+| A5 | 5 | Risk, value and options: expected utility, CAPM, DCF, option pricing, optimal stopping |
+| A6 | 2 | Growth and choices over time: Solow, Euler equation |
+
+Advanced opens with the Fundamentals final, together with the general course.
+All modules are open at once; inside a module, lessons open in order. Each lesson
+lists what it builds on. After all 38, `a exam` gives 20 questions in 90 minutes,
+graded out of 30.
+
+| Command | What it does |
+| --- | --- |
+| `course/run.sh a` | Overview, prerequisites and progress |
+| `course/run.sh a next` | Next lesson, then its mastery check |
+| `course/run.sh a learn A1.3` / `a check A1.3` | Read a lesson / retake its check |
+| `course/run.sh a practice [A1 \| A1.3]` | Unlimited exercises (39 types) |
+| `course/run.sh a exam` | The advanced exam |
 
 ## Browser version (recommended): Margin Notes
 
@@ -58,7 +107,7 @@ progress.
 
 - **How it is built:** `course/web/build.py` exports the lesson files,
   questions and glossary to `dist/data.json`. Python exercise generators can't
-  run in the browser, so it samples about 3,800 concrete practice exercises from
+  run in the browser, so it samples about 4,800 concrete practice exercises from
   them. `course/web/app.html` is the app. After editing lessons, re-run the build
   (and republish the page).
 

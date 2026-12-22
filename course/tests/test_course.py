@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 
+import advanced as A  # noqa: E402
 import fundamentals as F  # noqa: E402
 from rich.console import Console  # noqa: E402
 from rich.markdown import Markdown  # noqa: E402
@@ -86,6 +87,54 @@ class Unlocking(unittest.TestCase):
         for kind, item in items:
             units.add((item.lesson if kind == "gen" else item.lesson).split(".")[0])
         self.assertGreaterEqual(len(units), 15)
+
+
+class TestOut(unittest.TestCase):
+    def test_challenge_passes_only_the_current_unit(self):
+        state = fresh_state()
+        self.assertFalse(F.cmd_challenge(fake_ui(False), state, seed=1))
+        self.assertEqual(state["fund"]["passed"], {})
+        self.assertTrue(F.cmd_challenge(fake_ui(True), state, seed=1))
+        self.assertEqual(set(state["fund"]["passed"]), {x.id for x in F.lessons() if x.unit == "F1"})
+        self.assertEqual(F.next_lesson(state).id, "F2.1")
+
+    def test_eighteen_challenges_open_the_final(self):
+        state = fresh_state()
+        for _ in F.units():
+            self.assertTrue(F.cmd_challenge(fake_ui(True), state))
+        self.assertIsNone(F.next_lesson(state))
+
+
+class Advanced(unittest.TestCase):
+    def test_content(self):
+        problems, stats = A.selftest_problems()
+        self.assertEqual(problems, [])
+        self.assertEqual((stats["units"], stats["lessons"]), (7, 38))
+
+    def test_a_wrong_answer_is_caught(self):
+        fx = next(e for e in A.lesson("A0.1").exercises if e.kind == "num")
+        old, fx.answer = fx.answer, fx.answer * 1.1
+        try:
+            problems, _ = A.selftest_problems()
+        finally:
+            fx.answer = old
+        self.assertTrue(any(fx.id in p and "formula" in p for p in problems))
+
+    def test_unlocking(self):
+        state = fresh_state()
+        self.assertFalse(A.is_unlocked(state, "A1.1"))
+        state["fund"]["final_passed"] = True
+        self.assertTrue(A.is_unlocked(state, "A1.1"))
+        self.assertTrue(A.is_unlocked(state, "A4.1"))      # modules are independent
+        self.assertFalse(A.is_unlocked(state, "A1.2"))
+        self.assertTrue(A.cmd_check(fake_ui(True), state, "A1.1"))
+        self.assertTrue(A.is_unlocked(state, "A1.2"))
+
+    def test_plan_covers_everything_before_the_arena(self):
+        import plan
+        self.assertLess(plan.WEEKS[-1][0], plan.GOAL)
+        items = [i for _, _, it in plan.WEEKS for i in it]
+        self.assertLessEqual({u.id for u in F.units()} | {u.id for u in A.units()}, set(items))
 
 
 class CLI(unittest.TestCase):

@@ -9,7 +9,15 @@
     course/run.sh f learn F4.3    read an unlocked lesson (+ mastery check)
     course/run.sh f check F4.3    retake a lesson's mastery check
     course/run.sh f practice [F4|F4.3]   unlimited exercises on unlocked lessons
+    course/run.sh f challenge     test out of your current unit (8 of 10, no hints)
     course/run.sh f final         the Fundamentals final (≥ 18/30 unlocks the course)
+
+  THE PLAN
+    course/run.sh plan            week by week to 18 February 2027, about 5 hours a week
+
+  ADVANCED (38 dense lessons; opens with the Fundamentals final)
+    course/run.sh a               overview          a next / a learn A1.3 / a check A1.3
+    course/run.sh a practice [A1] unlimited exercises          a exam   the advanced exam
 
   GENERAL COURSE (locked until the Fundamentals final is passed)
     course/run.sh syllabus        list modules and lessons
@@ -46,7 +54,9 @@ from rich.markdown import Markdown  # noqa: E402
 from rich.panel import Panel  # noqa: E402
 from rich.table import Table  # noqa: E402
 
+import advanced as A  # noqa: E402
 import fundamentals as F  # noqa: E402
+from agenerators import AGENERATORS  # noqa: E402
 import progress  # noqa: E402
 from fgenerators import FGENERATORS  # noqa: E402
 from generators import GENERATORS, Exercise  # noqa: E402
@@ -410,8 +420,12 @@ def cmd_review(state: dict, limit: int = 15, seed: int | None = None) -> None:
     unlocked = F.general_unlocked(state)
     by_id = {q["id"]: q for q in QUESTIONS} if unlocked else {}
     fstatic = {fx.id: fx for x in F.lessons() for fx in x.exercises}
+    if unlocked:
+        fstatic.update({fx.id: fx for x in A.lessons() for fx in x.exercises})
     gens = {f"gen:{g.topic}": g for g in GENERATORS} if unlocked else {}
     gens.update({f"gen:{g.topic}": g for g in FGENERATORS})
+    if unlocked:
+        gens.update({f"gen:{g.topic}": g for g in AGENERATORS})
     due = [cid for cid in due if cid in by_id or cid in fstatic or cid in gens]
     if not due:
         console.print("nothing due right now.")
@@ -491,6 +505,9 @@ def cmd_progress(state: dict) -> None:
                   + (f", best final {best:.0f}/30" if best is not None else "")
                   + (" — general course [green]unlocked[/]" if F.general_unlocked(state)
                      else " — general course [yellow]locked[/]"))
+    adv = A.astate(state)
+    console.print(f"[bold]Advanced[/]: {len(adv['passed'])}/{len(A.lessons())} lessons passed"
+                  + (", exam passed" if adv["final_passed"] else ""))
     lessons = all_lessons()
     read = len([lesson for lesson in lessons if lesson["id"] in state["read"]])
     right = sum(s["right"] for s in state["stats"].values())
@@ -556,8 +573,15 @@ def cmd_selftest() -> int:
                     break
     fproblems, fstats = F.selftest_problems()
     problems += fproblems
-    flessons = {x.id for x in F.lessons()}
-    for g in FGENERATORS:
+    aproblems, astats = A.selftest_problems()
+    problems += aproblems
+    flessons = {x.id for x in F.lessons()} | {x.id for x in A.lessons()}
+    problems += [f"{x.id} has no practice generator" for x in A.lessons()
+                 if x.id not in {g.lesson for g in AGENERATORS}]
+    topics = [g.topic for g in GENERATORS] + [g.topic for g in AGENERATORS]
+    if len(set(topics)) != len(topics):
+        problems.append("duplicate generator topics")
+    for g in FGENERATORS + AGENERATORS:
         if g.lesson not in flessons:
             problems.append(f"fundamentals generator {g.topic} unknown lesson {g.lesson}")
         for _ in range(200):
@@ -571,6 +595,8 @@ def cmd_selftest() -> int:
     console.print(f"Fundamentals: {fstats['units']} units, {fstats['lessons']} lessons "
                   f"({fstats['words']:,} words), {fstats['exercises']} mastery exercises, "
                   f"{len(FGENERATORS)} practice generators")
+    console.print(f"Advanced: {astats['units']} modules, {astats['lessons']} lessons ({astats['words']:,} words), "
+                  f"{astats['exercises']} mastery exercises, {len(AGENERATORS)} practice generators")
     words = sum(len((HERE / "content" / lesson["file"]).read_text().split()) for lesson in all_lessons()
                 if (HERE / "content" / lesson["file"]).exists())
     console.print(f"{len(all_lessons())} lessons ({words:,} words), {len(QUESTIONS)} concept questions, "
@@ -631,6 +657,7 @@ def _lesson_key(lid: str):
 
 MENU = [
     ("0", "FUNDAMENTALS", "start here: 200 micro-lessons that unlock everything else"),
+    ("p", "Plan", "week by week to 18 February"),
     ("1", "Syllabus", "all modules and lessons, with your progress"),
     ("2", "Learn", "read a lesson, then check questions"),
     ("3", "Practice", "unlimited auto-checked numeric exercises"),
@@ -640,10 +667,11 @@ MENU = [
     ("7", "Glossary", "look up a term"),
     ("8", "Mechanics map", "where concepts appear in the simulator"),
     ("9", "Progress", "your statistics"),
+    ("a", "ADVANCED", "38 dense lessons on the ideas that explain the most"),
 ]
 
 
-GATED_KEYS = {"2", "3", "4", "5", "8"}
+GATED_KEYS = {"2", "3", "4", "5", "8", "a"}
 
 
 def ui() -> "F.UI":
@@ -655,7 +683,8 @@ def fundamentals_menu(state: dict) -> None:
     options = [("1", "Overview", "units and progress"), ("2", "Next lesson", "read + mastery check"),
                ("3", "Open a lesson", "by id, e.g. F4.3"), ("4", "Retake a check", "by id"),
                ("5", "Practice", "unlimited exercises on unlocked lessons"),
-               ("6", "Final exam", "≥ 18/30 unlocks the general course")]
+               ("6", "Final exam", "≥ 18/30 unlocks the general course and Advanced"),
+               ("7", "Test out", "pass your current unit with 8 of 10")]
     while True:
         table = Table(show_header=False, box=None, title="FUNDAMENTALS", title_justify="left")
         for key, name, desc in options:
@@ -675,6 +704,8 @@ def fundamentals_menu(state: dict) -> None:
                 F.cmd_practice(ui(), state, ask("unit or lesson (Enter = all unlocked):") or None)
             elif choice == "6":
                 F.cmd_final(ui(), state)
+            elif choice == "7":
+                F.cmd_challenge(ui(), state)
         except Quit:
             return
 
@@ -701,9 +732,21 @@ def menu() -> None:
             if choice == "0":
                 fundamentals_menu(state)
                 continue
+            if choice == "p":
+                A.cmd_plan(ui(), state)
+                continue
             if choice in GATED_KEYS and locked_notice(state):
                 continue
-            if choice == "1":
+            if choice == "a":
+                A.cmd_overview(ui(), state)
+                target = ask("lesson id, 'exam', 'practice' (Enter = next lesson):")
+                if target == "exam":
+                    A.cmd_exam(ui(), state)
+                elif target == "practice":
+                    A.cmd_practice(ui(), state, None)
+                else:
+                    A.cmd_learn(ui(), state, target or None)
+            elif choice == "1":
                 cmd_syllabus(state=state)
             elif choice == "2":
                 cmd_learn(None, state)
@@ -734,12 +777,20 @@ def main() -> int:
     for name in ("f", "fundamentals"):
         p = sub.add_parser(name, help="the Fundamentals section (start here)")
         p.add_argument("action", nargs="?", default="overview",
-                       choices=["overview", "next", "unit", "learn", "check", "practice", "final"])
+                       choices=["overview", "next", "unit", "learn", "check", "practice", "final", "challenge"])
         p.add_argument("target", nargs="?")
         p.add_argument("--no-pause", action="store_true")
         p.add_argument("--minutes", type=float, default=F.FINAL_MINUTES)
         p.add_argument("--questions", type=int, default=F.FINAL_QUESTIONS)
         p.add_argument("--seed", type=int)
+    for name in ("a", "advanced"):
+        p = sub.add_parser(name, help="the Advanced section")
+        p.add_argument("action", nargs="?", default="overview",
+                       choices=["overview", "next", "learn", "check", "practice", "exam"])
+        p.add_argument("target", nargs="?")
+        p.add_argument("--no-pause", action="store_true")
+        p.add_argument("--seed", type=int)
+    sub.add_parser("plan", help="the week-by-week plan to 18 February 2027")
     sub.add_parser("syllabus")
     p = sub.add_parser("learn")
     p.add_argument("lesson", nargs="?")
@@ -786,8 +837,23 @@ def main() -> int:
                 F.cmd_check(ui(), state, target or "")
             elif action == "practice":
                 F.cmd_practice(ui(), state, target)
+            elif action == "challenge":
+                F.cmd_challenge(ui(), state, args.seed)
             elif action == "final":
                 F.cmd_final(ui(), state, args.minutes, args.questions, args.seed)
+        elif args.cmd in ("a", "advanced"):
+            if args.action in ("next", "learn"):
+                A.cmd_learn(ui(), state, args.target if args.action == "learn" else None, not args.no_pause)
+            elif args.action == "check":
+                A.cmd_check(ui(), state, args.target or "")
+            elif args.action == "practice":
+                A.cmd_practice(ui(), state, args.target)
+            elif args.action == "exam":
+                A.cmd_exam(ui(), state, args.seed)
+            else:
+                A.cmd_overview(ui(), state)
+        elif args.cmd == "plan":
+            A.cmd_plan(ui(), state)
         elif args.cmd in ("learn", "practice", "quiz", "exam", "map") and locked_notice(state):
             return 0
         elif args.cmd == "syllabus":
