@@ -11,11 +11,11 @@ log). This repo is **one of two separate projects**:
   39 rival teams, held-out scenarios, the upload portal's validation, a
   leaderboard and a 5-hour clock.
 - **The other, the course:** Margin Notes, a study course in economics,
-  statistics, accounting and finance. It has its own `course/HANDOFF.md` and
-  **comes first in time**: the arena opens on 18 February 2027 and the course
-  fills the weeks before. For now it sits in `course/` on this branch; the plan
-  is to move it to its own repo, `margin-notes`, which doesn't exist yet
-  (`course/HANDOFF.md`, section 8).
+  statistics, accounting and finance. It lives in its own repo,
+  `warmdeath/margin-notes` (start with its `HANDOFF.md`), and **comes first in
+  time**: the arena opens on 18 February 2027 and the course fills the weeks
+  before. Until 22 December 2026 it sat in `course/` on this branch, so older
+  commits still contain it.
 
 ## 1. What exists here
 

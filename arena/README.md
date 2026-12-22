@@ -29,7 +29,7 @@ The arena opens **by itself on 18 February 2027**. Before that day `practice`,
 `clock` (status) and `selftest` always work. There is no other condition.
 
 The weeks before it are for **Margin Notes**, the separate study course in
-statistics, economics and finance.
+statistics, economics and finance, in the repo `warmdeath/margin-notes`.
 
 ## 1. Setup (Windows + WSL)
 
